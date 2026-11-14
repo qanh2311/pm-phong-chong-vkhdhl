@@ -1,3 +1,4 @@
+
 package main
 
 import (
@@ -14,43 +15,48 @@ import (
 )
 
 func main() {
-	// Đọc biến môi trường, sau đó kết nối PostgreSQL.
+	// 1. Đọc biến môi trường.
 	if err := godotenv.Load(".env"); err != nil {
 		log.Println("Không tìm thấy .env, dùng biến môi trường hiện có")
 	}
 
+	// 2. Kết nối PostgreSQL.
 	pool, err := database.ConnectDB(context.Background())
 	if err != nil {
 		log.Fatal("Không kết nối được database: ", err)
 	}
 	defer pool.Close()
 
+	// 3. Khởi tạo sqlc.
 	queries := db.New(pool)
 
-	// Tái sử dụng các tầng Handler -> Repository -> sqlc đang có.
+	// 4. Khởi tạo Repository và Handler.
 	documentTypeRepo := repositories.NewDocumentTypeRepository(queries)
 	documentTypeHandler := handlers.NewDocumentTypeHandler(documentTypeRepo)
 
 	documentRepo := repositories.NewDocumentRepository(queries)
 	documentHandler := handlers.NewDocumentHandler(documentRepo)
 
+	// 5. Khởi tạo router.
 	mux := http.NewServeMux()
 
+	// Health check.
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("Server OK"))
 	})
 
-	// Danh mục loại tài liệu.
+	// API quản lý loại tài liệu.
 	mux.HandleFunc("GET /api/document-types", documentTypeHandler.List)
 	mux.HandleFunc("POST /api/document-types", documentTypeHandler.Create)
 	mux.HandleFunc("PUT /api/document-types/{id}", documentTypeHandler.Update)
 
-	// Tài liệu kỹ thuật: trước mắt quản lý thông tin, chưa upload file.
+	// API quản lý tài liệu kỹ thuật.
 	mux.HandleFunc("GET /api/documents", documentHandler.List)
 	mux.HandleFunc("POST /api/documents", documentHandler.Create)
 
-	// Phải đăng ký tất cả route TRƯỚC khi chạy server.
+	// 6. Khởi động server.
 	log.Println("Server chạy tại http://localhost:8080")
+
 	if err := http.ListenAndServe(":8080", mux); err != nil {
 		log.Fatal(err)
 	}
