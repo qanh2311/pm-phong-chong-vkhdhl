@@ -1,151 +1,171 @@
 import { useEffect, useState } from "react";
-
-// ==========================================
-// 1. MODEL - KIỂU DỮ LIỆU
-// ==========================================
+import type { FormEvent } from "react";
 
 type DocumentType = {
   id: number;
   name: string;
   description: string | null;
-  created_at: string;
 };
 
-// ==========================================
-// 2. DOCUMENT TYPES PAGE
-// ==========================================
-
 export default function DocumentTypesPage() {
-  // Danh sách loại tài liệu.
-  const [types, setTypes] = useState<DocumentType[]>([]);
-
-  // Trạng thái tải dữ liệu.
+  const [items, setItems] = useState<DocumentType[]>([]);
   const [loading, setLoading] = useState(true);
-
-  // Thông báo lỗi.
-  const [error, setError] = useState("");
-
-  // Biến kích hoạt tải lại.
   const [refreshKey, setRefreshKey] = useState(0);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
-  // ========================================
-  // 3. GET - LẤY DANH SÁCH TỪ GO BACKEND
-  // ========================================
+  // null: thêm mới; một số ID: chỉnh sửa.
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
 
-    async function loadTypes() {
+    async function load() {
       setLoading(true);
       setError("");
-
       try {
         const response = await fetch("/api/document-types", {
           signal: controller.signal,
         });
-
-        if (!response.ok) {
-          throw new Error("Không thể tải danh sách loại tài liệu");
-        }
-
+        if (!response.ok) throw new Error("Không thể tải loại tài liệu");
         const data: unknown = await response.json();
-
-        if (!Array.isArray(data)) {
-          throw new Error("Dữ liệu API không đúng định dạng");
-        }
-
-        if (!controller.signal.aborted) {
-          setTypes(data as DocumentType[]);
-        }
+        if (!Array.isArray(data)) throw new Error("Dữ liệu API không hợp lệ");
+        if (!controller.signal.aborted) setItems(data as DocumentType[]);
       } catch (err) {
         if (!controller.signal.aborted) {
           setError(err instanceof Error ? err.message : "Có lỗi xảy ra");
         }
       } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
-
-    void loadTypes();
-
+    void load();
     return () => controller.abort();
   }, [refreshKey]);
 
-  // ========================================
-  // 4. NÚT LÀM MỚI
-  // ========================================
-
-  function handleRefresh() {
-    setRefreshKey((prev) => prev + 1);
+  function openCreate() {
+    setEditingId(null);
+    setName("");
+    setDescription("");
+    setFormError("");
+    setNotice("");
+    setFormOpen(true);
   }
 
-  // ========================================
-  // 5. GIAO DIỆN
-  // ========================================
+  function openEdit(item: DocumentType) {
+    setEditingId(item.id);
+    setName(item.name);
+    setDescription(item.description ?? "");
+    setFormError("");
+    setNotice("");
+    setFormOpen(true);
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (saving) return;
+    setFormError("");
+    setNotice("");
+    const cleanName = name.trim();
+    const count = Array.from(cleanName).length;
+    if (count < 2 || count > 150) {
+      setFormError("Tên loại tài liệu phải có từ 2 đến 150 ký tự");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const editing = editingId !== null;
+      const url = editing
+        ? `/api/document-types/${editingId}`
+        : "/api/document-types";
+      const response = await fetch(url, {
+        method: editing ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: cleanName,
+          description: description.trim(),
+        }),
+      });
+      if (!response.ok) {
+        const detail = (await response.text()).trim();
+        throw new Error(detail || "Không thể lưu loại tài liệu");
+      }
+      setFormOpen(false);
+      setEditingId(null);
+      setNotice(editing ? "Cập nhật loại tài liệu thành công." : "Thêm loại tài liệu thành công.");
+      setRefreshKey((key) => key + 1);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Có lỗi xảy ra");
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
     <section className="content-card">
-      {/* HEADER */}
       <div className="types-header">
         <div>
           <h2>Danh sách loại tài liệu</h2>
-
           <p>Quản lý danh mục loại tài liệu kỹ thuật trong hệ thống VKHDHL.</p>
         </div>
-
-        <button
-          type="button"
-          className="refresh-btn"
-          onClick={handleRefresh}
-          disabled={loading}
-        >
-          {loading ? "Đang tải..." : "Làm mới"}
-        </button>
+        <div className="types-actions">
+          <button type="button" className="refresh-btn secondary-btn"
+            disabled={loading} onClick={() => setRefreshKey((key) => key + 1)}>
+            Làm mới
+          </button>
+          <button type="button" className="refresh-btn"
+            disabled={saving} onClick={openCreate}>+ Thêm loại tài liệu</button>
+        </div>
       </div>
 
-      {/* LOADING */}
+      {formOpen && (
+        <form className="entry-form" onSubmit={(event) => void save(event)}>
+          <h3>{editingId === null ? "Thêm loại tài liệu" : "Sửa loại tài liệu"}</h3>
+          <label htmlFor="type-name">Tên loại tài liệu *</label>
+          <input id="type-name" value={name} maxLength={150} required
+            onChange={(event) => setName(event.target.value)} disabled={saving} />
+          <label htmlFor="type-description">Mô tả</label>
+          <textarea id="type-description" rows={3} value={description}
+            onChange={(event) => setDescription(event.target.value)} disabled={saving} />
+          {formError && <p className="error-message" role="alert">{formError}</p>}
+          <div className="form-actions">
+            <button type="button" className="refresh-btn secondary-btn"
+              disabled={saving} onClick={() => setFormOpen(false)}>Hủy</button>
+            <button type="submit" className="refresh-btn" disabled={saving}>
+              {saving ? "Đang lưu..." : "Lưu"}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {notice && <p className="success-message" role="status">{notice}</p>}
       {loading && <p>Đang tải dữ liệu...</p>}
+      {error && <p className="error-message" role="alert">{error}</p>}
 
-      {/* ERROR */}
-      {error && <p className="error-message">{error}</p>}
-
-      {/* DANH SÁCH */}
       {!loading && !error && (
         <>
-          {/* TỔNG SỐ BẢN GHI */}
-          <p className="record-count">
-            Tổng số loại tài liệu: <strong>{types.length}</strong>
-          </p>
-
-          {/* BẢNG */}
+          <p className="record-count">Tổng số loại tài liệu: <strong>{items.length}</strong></p>
           <div className="table-scroll">
             <table className="document-types-table">
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Tên loại tài liệu</th>
-                  <th>Mô tả</th>
-                </tr>
-              </thead>
-
+              <thead><tr><th>ID</th><th>Tên loại tài liệu</th><th>Mô tả</th><th>Thao tác</th></tr></thead>
               <tbody>
-                {types.map((item) => (
+                {items.map((item) => (
                   <tr key={item.id}>
-                    <td>{item.id}</td>
-                    <td>{item.name}</td>
-                    <td>{item.description || "—"}</td>
+                    <td>{item.id}</td><td>{item.name}</td><td>{item.description || "—"}</td>
+                    <td><button type="button" className="table-action"
+                      onClick={() => openEdit(item)} disabled={saving}>Sửa</button></td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-
-          {/* EMPTY STATE */}
-          {types.length === 0 && (
-            <p className="empty-message">Chưa có loại tài liệu nào.</p>
-          )}
+          {items.length === 0 && <p className="empty-message">Chưa có loại tài liệu nào.</p>}
         </>
       )}
     </section>
