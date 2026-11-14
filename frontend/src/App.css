@@ -1,0 +1,369 @@
+
+/* =========================================
+   1. GLOBAL
+========================================= */
+
+:root {
+  font-family: Arial, sans-serif;
+  color: #243247;
+  background: #f4f7fb;
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  min-height: 100vh;
+  margin: 0;
+}
+
+body {
+  min-width: 320px;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+/* =========================================
+   2. MAIN LAYOUT
+========================================= */
+
+.app-layout {
+  display: flex;
+  width: 100%;
+  min-height: 100vh;
+}
+
+/* =========================================
+   3. SIDEBAR
+========================================= */
+
+.sidebar {
+  width: 250px;
+  min-height: 100vh;
+  flex-shrink: 0;
+  background: #17263d;
+  color: white;
+  padding: 24px 16px;
+
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar-logo {
+  padding: 10px 14px 28px;
+}
+
+.sidebar-logo h2 {
+  margin: 0;
+  font-size: 22px;
+  color: white;
+}
+
+.sidebar-logo p {
+  margin-top: 10px;
+  color: #b4c4d8;
+  font-size: 13px;
+}
+
+.sidebar-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sidebar-menu button {
+  display: block;
+  width: 100%;
+  padding: 13px 14px;
+
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+
+  color: #d5e0ee;
+  text-align: left;
+
+  transition: background 0.2s;
+}
+
+.sidebar-menu button:hover,
+.sidebar-menu button.active {
+  background: #344c6a;
+  color: white;
+}
+
+/* =========================================
+   4. MAIN AREA
+========================================= */
+
+.main-area {
+  flex: 1;
+  min-width: 0;
+  background: #f4f7fb;
+}
+
+/* =========================================
+   5. TOPBAR
+========================================= */
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 16px;
+  padding: 22px 30px;
+
+  background: white;
+  border-bottom: 1px solid #e5e9f0;
+}
+
+.topbar p {
+  margin: 0;
+  color: #728198;
+  font-size: 13px;
+}
+
+.topbar h1 {
+  margin: 8px 0 0;
+  font-size: 24px;
+  color: #17263d;
+}
+
+.environment {
+  padding: 8px 12px;
+
+  background: #eaf2fc;
+  color: #1e40af;
+
+  border-radius: 20px;
+  font-size: 12px;
+}
+
+/* =========================================
+   6. PAGE CONTENT
+========================================= */
+
+.page-content {
+  padding: 30px;
+}
+
+.content-card {
+  width: 100%;
+  padding: 25px;
+
+  background: white;
+  border: 1px solid #e5e9f0;
+  border-radius: 12px;
+}
+
+.content-card h2 {
+  color: #17263d;
+}
+
+/* =========================================
+   7. DOCUMENT TYPES HEADER
+========================================= */
+
+.types-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.types-header h2 {
+  margin: 0 0 8px;
+  font-size: 21px;
+  color: #17263d;
+}
+
+.types-header p {
+  margin: 0;
+  color: #64748b;
+  font-size: 14px;
+}
+
+/* =========================================
+   8. BUTTONS
+========================================= */
+
+.refresh-btn {
+  padding: 10px 18px;
+
+  background: #1e40af;
+  color: white;
+
+  border: none;
+  border-radius: 8px;
+
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background 0.2s;
+}
+
+.refresh-btn:hover {
+  background: #1d4ed8;
+}
+
+.refresh-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* =========================================
+   9. TABLE CONTAINER
+========================================= */
+
+.table-scroll {
+  width: 100%;
+  margin-top: 16px;
+
+  overflow-x: auto;
+
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+/* =========================================
+   10. DOCUMENT TYPES TABLE
+========================================= */
+
+.document-types-table {
+  width: 100%;
+  min-width: 580px;
+
+  border-collapse: collapse;
+  background: white;
+
+  text-align: left;
+}
+
+/* TABLE HEADER */
+
+.document-types-table thead {
+  background: #eaf0f7;
+}
+
+.document-types-table th {
+  padding: 15px 18px;
+
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+
+  border-bottom: 1px solid #cbd5e1;
+}
+
+/* TABLE DATA */
+
+.document-types-table td {
+  padding: 15px 18px;
+
+  color: #334155;
+  font-size: 14px;
+  line-height: 1.5;
+
+  border-bottom: 1px solid #e2e8f0;
+  vertical-align: middle;
+}
+
+/* COLUMN ID */
+
+.document-types-table th:first-child,
+.document-types-table td:first-child {
+  width: 80px;
+  white-space: nowrap;
+}
+
+/* COLUMN NAME */
+
+.document-types-table th:nth-child(2),
+.document-types-table td:nth-child(2) {
+  width: 35%;
+}
+
+/* ALTERNATING ROWS */
+
+.document-types-table tbody tr:nth-child(even) {
+  background: #f8fafc;
+}
+
+/* ROW HOVER */
+
+.document-types-table tbody tr:hover {
+  background: #eff6ff;
+}
+
+.document-types-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* =========================================
+   11. INFORMATION STATES
+========================================= */
+
+.record-count {
+  margin: 16px 0;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.empty-message {
+  padding: 24px;
+  text-align: center;
+  color: #64748b;
+}
+
+.error-message {
+  padding: 12px;
+  margin: 16px 0;
+
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+
+  color: #dc2626;
+}
+
+/* =========================================
+   12. RESPONSIVE
+========================================= */
+
+@media (max-width: 768px) {
+  .app-layout {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    width: 100%;
+    min-height: auto;
+  }
+
+  .topbar {
+    padding: 18px;
+  }
+
+  .page-content {
+    padding: 18px;
+  }
+
+  .content-card {
+    padding: 18px;
+  }
+
+  .types-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
