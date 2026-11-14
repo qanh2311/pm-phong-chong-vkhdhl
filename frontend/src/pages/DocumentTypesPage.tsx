@@ -98,7 +98,11 @@ export default function DocumentTypesPage() {
       }
       setFormOpen(false);
       setEditingId(null);
-      setNotice(editing ? "Cập nhật loại tài liệu thành công." : "Thêm loại tài liệu thành công.");
+      setNotice(
+        editing
+          ? "Cập nhật loại tài liệu thành công."
+          : "Thêm loại tài liệu thành công.",
+      );
       setRefreshKey((key) => key + 1);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Có lỗi xảy ra");
@@ -115,57 +119,124 @@ export default function DocumentTypesPage() {
           <p>Quản lý danh mục loại tài liệu kỹ thuật trong hệ thống VKHDHL.</p>
         </div>
         <div className="types-actions">
-          <button type="button" className="refresh-btn secondary-btn"
-            disabled={loading} onClick={() => setRefreshKey((key) => key + 1)}>
+          <button
+            type="button"
+            className="refresh-btn secondary-btn"
+            disabled={loading}
+            onClick={() => setRefreshKey((key) => key + 1)}
+          >
             Làm mới
           </button>
-          <button type="button" className="refresh-btn"
-            disabled={saving} onClick={openCreate}>+ Thêm loại tài liệu</button>
+          <button
+            type="button"
+            className="refresh-btn"
+            disabled={saving}
+            onClick={openCreate}
+          >
+            + Thêm loại tài liệu
+          </button>
         </div>
       </div>
 
       {formOpen && (
-        <form className="entry-form" onSubmit={(event) => void save(event)}>
-          <h3>{editingId === null ? "Thêm loại tài liệu" : "Sửa loại tài liệu"}</h3>
-          <label htmlFor="type-name">Tên loại tài liệu *</label>
-          <input id="type-name" value={name} maxLength={150} required
-            onChange={(event) => setName(event.target.value)} disabled={saving} />
-          <label htmlFor="type-description">Mô tả</label>
-          <textarea id="type-description" rows={3} value={description}
-            onChange={(event) => setDescription(event.target.value)} disabled={saving} />
-          {formError && <p className="error-message" role="alert">{formError}</p>}
-          <div className="form-actions">
-            <button type="button" className="refresh-btn secondary-btn"
-              disabled={saving} onClick={() => setFormOpen(false)}>Hủy</button>
-            <button type="submit" className="refresh-btn" disabled={saving}>
-              {saving ? "Đang lưu..." : "Lưu"}
-            </button>
-          </div>
-        </form>
+        <div className="modal-overlay">
+          <form className="entry-form" onSubmit={(event) => void save(event)}>
+            <h3>
+              {editingId !== null ? "Sửa loại tài liệu" : "Thêm loại tài liệu"}
+            </h3>
+
+            <label htmlFor="type-name">Tên loại tài liệu</label>
+            <input
+              id="type-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+              maxLength={150}
+              disabled={saving}
+            />
+
+            <label htmlFor="type-description">Mô tả</label>
+            <textarea
+              id="type-description"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              rows={3}
+              disabled={saving}
+            />
+
+            {formError && <p className="error-message">{formError}</p>}
+
+            <div className="form-actions">
+              <button type="submit" className="refresh-btn" disabled={saving}>
+                {saving ? "Đang lưu..." : editingId !== null ? "Sửa" : "Thêm"}
+              </button>
+
+              <button
+                type="button"
+                className="refresh-btn secondary-btn"
+                disabled={saving}
+                onClick={() => setFormOpen(false)}
+              >
+                Hủy
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
-      {notice && <p className="success-message" role="status">{notice}</p>}
+      {notice && (
+        <p className="success-message" role="status">
+          {notice}
+        </p>
+      )}
       {loading && <p>Đang tải dữ liệu...</p>}
-      {error && <p className="error-message" role="alert">{error}</p>}
+      {error && (
+        <p className="error-message" role="alert">
+          {error}
+        </p>
+      )}
 
       {!loading && !error && (
         <>
-          <p className="record-count">Tổng số loại tài liệu: <strong>{items.length}</strong></p>
+          <p className="record-count">
+            Tổng số loại tài liệu: <strong>{items.length}</strong>
+          </p>
           <div className="table-scroll">
             <table className="document-types-table">
-              <thead><tr><th>ID</th><th>Tên loại tài liệu</th><th>Mô tả</th><th>Thao tác</th></tr></thead>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Tên loại tài liệu</th>
+                  <th>Mô tả</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
               <tbody>
-                {items.map((item) => (
-                  <tr key={item.id}>
-                    <td>{item.id}</td><td>{item.name}</td><td>{item.description || "—"}</td>
-                    <td><button type="button" className="table-action"
-                      onClick={() => openEdit(item)} disabled={saving}>Sửa</button></td>
-                  </tr>
-                ))}
+                {[...items]
+                  .sort((a, b) => a.id - b.id)
+                  .map((item) => (
+                    <tr key={item.id}>
+                      <td>{item.id}</td>
+                      <td>{item.name}</td>
+                      <td>{item.description || "—"}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="table-action"
+                          onClick={() => openEdit(item)}
+                          disabled={saving}
+                        >
+                           Sửa
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
               </tbody>
             </table>
           </div>
-          {items.length === 0 && <p className="empty-message">Chưa có loại tài liệu nào.</p>}
+          {items.length === 0 && (
+            <p className="empty-message">Chưa có loại tài liệu nào.</p>
+          )}
         </>
       )}
     </section>

@@ -2,7 +2,7 @@
 -- name: ListDocumentTypes :many
 SELECT id, name, description, created_at
 FROM document_types
-ORDER BY name ASC, id ASC;
+ORDER BY id ASC;
 
 -- name: CreateDocumentType :one
 INSERT INTO document_types (name, description)
