@@ -85,12 +85,18 @@ export default function DocumentsPage() {
 
     const selectedTypeId = Number(typeId);
     const cleanTitle = title.trim();
-    if (!Number.isSafeInteger(selectedTypeId) || selectedTypeId <= 0 ||
-        !types.some((item) => item.id === selectedTypeId)) {
+    if (
+      !Number.isSafeInteger(selectedTypeId) ||
+      selectedTypeId <= 0 ||
+      !types.some((item) => item.id === selectedTypeId)
+    ) {
       setFormError("Vui lòng chọn loại tài liệu hợp lệ.");
       return;
     }
-    if (Array.from(cleanTitle).length < 2 || Array.from(cleanTitle).length > 255) {
+    if (
+      Array.from(cleanTitle).length < 2 ||
+      Array.from(cleanTitle).length > 255
+    ) {
       setFormError("Tiêu đề phải có từ 2 đến 255 ký tự.");
       return;
     }
@@ -123,16 +129,15 @@ export default function DocumentsPage() {
   const typeName = (id: number) =>
     types.find((item) => item.id === id)?.name ?? `Loại #${id}`;
 
-
-if (selectedDocument !== null) {
-  return (
-    <DocumentDetailPage
-      document={selectedDocument}
-      typeName={typeName(selectedDocument.document_type_id)}
-      onBack={() => setSelectedDocument(null)}
-    />
-  );
-}
+  if (selectedDocument !== null) {
+    return (
+      <DocumentDetailPage
+        document={selectedDocument}
+        typeName={typeName(selectedDocument.document_type_id)}
+        onBack={() => setSelectedDocument(null)}
+      />
+    );
+  }
 
   return (
     <section className="content-card">

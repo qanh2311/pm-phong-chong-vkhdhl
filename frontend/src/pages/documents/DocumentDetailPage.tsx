@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import FileUploadModal from "../components/documents/FileUploadModal";
+import FileUploadModal from "../../components/documents/FileUploadModal";
 
 type Document = {
   id: number;
@@ -78,36 +78,35 @@ export default function DocumentDetailPage({
     setRefreshKey((key) => key + 1);
   }
 
+  const [deletingId, setDeletingId] = useState<number | null>(null);
 
-const [deletingId, setDeletingId] = useState<number | null>(null);
+  async function deleteFile(file: DocumentFile) {
+    const confirmed = window.confirm(
+      `Xóa vĩnh viễn file "${file.original_name}"?\n` +
+        "Hành động này không thể hoàn tác.",
+    );
 
-async function deleteFile(file: DocumentFile) {
-  const confirmed = window.confirm(
-    `Xóa vĩnh viễn file "${file.original_name}"?\n` +
-      "Hành động này không thể hoàn tác.",
-  );
+    if (!confirmed) return;
 
-  if (!confirmed) return;
+    setDeletingId(file.id);
+    setError("");
 
-  setDeletingId(file.id);
-  setError("");
+    try {
+      const response = await fetch(`/api/files/${file.id}`, {
+        method: "DELETE",
+      });
 
-  try {
-    const response = await fetch(`/api/files/${file.id}`, {
-      method: "DELETE",
-    });
+      if (!response.ok) {
+        throw new Error((await response.text()).trim() || "Xóa file thất bại");
+      }
 
-    if (!response.ok) {
-      throw new Error((await response.text()).trim() || "Xóa file thất bại");
+      setRefreshKey((key) => key + 1);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Có lỗi xảy ra");
+    } finally {
+      setDeletingId(null);
     }
-
-    setRefreshKey((key) => key + 1);
-  } catch (err) {
-    setError(err instanceof Error ? err.message : "Có lỗi xảy ra");
-  } finally {
-    setDeletingId(null);
   }
-}
 
   return (
     <section className="content-card">

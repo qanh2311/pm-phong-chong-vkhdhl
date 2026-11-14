@@ -1,7 +1,7 @@
 import { useState } from "react";
 import DashboardLayout from "./layouts/DashboardLayout";
-import DocumentTypesPage from "./pages/DocumentTypesPage";
-import DocumentsPage from "./pages/DocumentsPage";
+import DocumentTypesPage from "./pages/documents/DocumentTypesPage";
+import DocumentsPage from "./pages/documents/DocumentsPage";
 
 import "./App.css";
 
