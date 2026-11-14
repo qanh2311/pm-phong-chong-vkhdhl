@@ -1,6 +1,8 @@
 import { useState } from "react";
 import DashboardLayout from "./layouts/DashboardLayout";
 import DocumentTypesPage from "./pages/DocumentTypesPage";
+import DocumentsPage from "./pages/DocumentsPage";
+
 import "./App.css";
 
 function App() {
@@ -20,6 +22,8 @@ function App() {
     >
       {page === "document-types" ? (
         <DocumentTypesPage />
+      ) : page === "documents" ? (
+        <DocumentsPage />
       ) : (
         <section className="content-card">
           <h2>{titles[page]}</h2>

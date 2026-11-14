@@ -95,33 +95,32 @@ func (repo *DocumentTypeRepository) Create(
 	), nil
 }
 
-
 // Update: Cập nhật loại tài liệu theo ID.
 func (repo *DocumentTypeRepository) Update(
-    ctx context.Context,
-    id int64,
-    input models.CreateDocumentTypeRequest,
+	ctx context.Context,
+	id int64,
+	input models.CreateDocumentTypeRequest,
 ) (models.DocumentTypeResponse, error) {
 
-    row, err := repo.queries.UpdateDocumentType(
-        ctx,
-        db.UpdateDocumentTypeParams{
-            ID:   id,
-            Name: input.Name,
-            Description: pgtype.Text{
-                String: input.Description,
-                Valid:  input.Description != "",
-            },
-        },
-    )
+	row, err := repo.queries.UpdateDocumentType(
+		ctx,
+		db.UpdateDocumentTypeParams{
+			ID:   id,
+			Name: input.Name,
+			Description: pgtype.Text{
+				String: input.Description,
+				Valid:  input.Description != "",
+			},
+		},
+	)
 
-    if err != nil {
-        return models.DocumentTypeResponse{}, err
-    }
+	if err != nil {
+		return models.DocumentTypeResponse{}, err
+	}
 
-    return toDocumentTypeResponse(
-        row.ID,
-        row.Name,
-        row.Description,
-    ), nil
+	return toDocumentTypeResponse(
+		row.ID,
+		row.Name,
+		row.Description,
+	), nil
 }

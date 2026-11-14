@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import DocumentDetailPage from "./DocumentDetailPage";
 
 type DocumentType = {
   id: number;
@@ -27,6 +28,9 @@ export default function DocumentsPage() {
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
+  const [selectedDocument, setSelectedDocument] = useState<Document | null>(
+    null,
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -119,6 +123,17 @@ export default function DocumentsPage() {
   const typeName = (id: number) =>
     types.find((item) => item.id === id)?.name ?? `Loại #${id}`;
 
+
+if (selectedDocument !== null) {
+  return (
+    <DocumentDetailPage
+      document={selectedDocument}
+      typeName={typeName(selectedDocument.document_type_id)}
+      onBack={() => setSelectedDocument(null)}
+    />
+  );
+}
+
   return (
     <section className="content-card">
       <div className="types-header">
@@ -127,63 +142,140 @@ export default function DocumentsPage() {
           <p>Quản lý thông tin tài liệu. Chức năng tải tệp sẽ bổ sung sau.</p>
         </div>
         <div className="types-actions">
-          <button type="button" className="refresh-btn secondary-btn"
-            disabled={loading} onClick={() => setRefreshKey((key) => key + 1)}>Làm mới</button>
-          <button type="button" className="refresh-btn" disabled={saving || loading || types.length === 0}
-            onClick={openCreate}>+ Thêm tài liệu</button>
+          <button
+            type="button"
+            className="refresh-btn secondary-btn"
+            disabled={loading}
+            onClick={() => setRefreshKey((key) => key + 1)}
+          >
+            Làm mới
+          </button>
+          <button
+            type="button"
+            className="refresh-btn"
+            disabled={saving || loading || types.length === 0}
+            onClick={openCreate}
+          >
+            + Thêm tài liệu
+          </button>
         </div>
       </div>
 
       {formOpen && (
-        <form className="entry-form" onSubmit={(event) => void save(event)}>
-          <h3>Thêm tài liệu kỹ thuật</h3>
-          <label htmlFor="document-type">Loại tài liệu *</label>
-          <select id="document-type" required value={typeId} disabled={saving}
-            onChange={(event) => setTypeId(event.target.value)}>
-            <option value="">Chọn loại tài liệu</option>
-            {types.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select>
-          <label htmlFor="document-title">Tiêu đề *</label>
-          <input id="document-title" value={title} maxLength={255} required disabled={saving}
-            onChange={(event) => setTitle(event.target.value)} />
-          <label htmlFor="document-description">Mô tả</label>
-          <textarea id="document-description" rows={3} value={description} disabled={saving}
-            onChange={(event) => setDescription(event.target.value)} />
-          {formError && <p className="error-message" role="alert">{formError}</p>}
-          <div className="form-actions">
-            <button type="button" className="refresh-btn secondary-btn" disabled={saving}
-              onClick={() => setFormOpen(false)}>Hủy</button>
-            <button type="submit" className="refresh-btn" disabled={saving}>
-              {saving ? "Đang lưu..." : "Lưu tài liệu"}
-            </button>
-          </div>
-        </form>
+        <div className="modal-overlay">
+          <form className="entry-form" onSubmit={(event) => void save(event)}>
+            <h3>Thêm tài liệu kỹ thuật</h3>
+            <label htmlFor="document-type">Loại tài liệu *</label>
+            <select
+              id="document-type"
+              required
+              value={typeId}
+              disabled={saving}
+              onChange={(event) => setTypeId(event.target.value)}
+            >
+              <option value="">Chọn loại tài liệu</option>
+              {types.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+            <label htmlFor="document-title">Tiêu đề *</label>
+            <input
+              id="document-title"
+              value={title}
+              maxLength={255}
+              required
+              disabled={saving}
+              onChange={(event) => setTitle(event.target.value)}
+            />
+            <label htmlFor="document-description">Mô tả</label>
+            <textarea
+              id="document-description"
+              rows={3}
+              value={description}
+              disabled={saving}
+              onChange={(event) => setDescription(event.target.value)}
+            />
+            {formError && (
+              <p className="error-message" role="alert">
+                {formError}
+              </p>
+            )}
+            <div className="form-actions">
+              <button
+                type="button"
+                className="refresh-btn secondary-btn"
+                disabled={saving}
+                onClick={() => setFormOpen(false)}
+              >
+                Hủy
+              </button>
+              <button type="submit" className="refresh-btn" disabled={saving}>
+                {saving ? "Đang lưu..." : "Lưu tài liệu"}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
-      {notice && <p className="success-message" role="status">{notice}</p>}
+      {notice && (
+        <p className="success-message" role="status">
+          {notice}
+        </p>
+      )}
       {loading && <p>Đang tải dữ liệu...</p>}
-      {error && <p className="error-message" role="alert">{error}</p>}
+      {error && (
+        <p className="error-message" role="alert">
+          {error}
+        </p>
+      )}
       {!loading && !error && (
         <>
           {types.length === 0 && (
-            <p className="empty-message">Hãy tạo ít nhất một loại tài liệu trước khi thêm tài liệu.</p>
+            <p className="empty-message">
+              Hãy tạo ít nhất một loại tài liệu trước khi thêm tài liệu.
+            </p>
           )}
-          <p className="record-count">Tổng số tài liệu: <strong>{documents.length}</strong></p>
+          <p className="record-count">
+            Tổng số tài liệu: <strong>{documents.length}</strong>
+          </p>
           <div className="table-scroll">
             <table className="document-types-table">
-              <thead><tr><th>ID</th><th>Tiêu đề</th><th>Loại tài liệu</th><th>Mô tả</th></tr></thead>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Tiêu đề</th>
+                  <th>Loại tài liệu</th>
+                  <th>Mô tả</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
               <tbody>
                 {documents.map((item) => (
                   <tr key={item.id}>
-                    <td>{item.id}</td><td>{item.title}</td>
+                    <td>{item.id}</td>
+                    <td>{item.title}</td>
                     <td>{typeName(item.document_type_id)}</td>
                     <td>{item.description || "—"}</td>
+
+                    <td>
+                      <button
+                        type="button"
+                        className="table-action"
+                        onClick={() => setSelectedDocument(item)}
+                      >
+                        Chi tiết
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          {documents.length === 0 && <p className="empty-message">Chưa có tài liệu nào.</p>}
+          {documents.length === 0 && (
+            <p className="empty-message">Chưa có tài liệu nào.</p>
+          )}
         </>
       )}
     </section>
