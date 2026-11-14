@@ -11,11 +11,11 @@ CREATE TABLE document_types (
         CHECK (LENGTH(TRIM(name)) >= 2)
 );
 
--- +goose Down
+
 -- name: CreateDocumentType :one
 INSERT INTO document_types (name, description)
 VALUES ($1, $2)
 RETURNING id, name, description, created_at;
 
-
+-- +goose Down
 DROP TABLE document_types;

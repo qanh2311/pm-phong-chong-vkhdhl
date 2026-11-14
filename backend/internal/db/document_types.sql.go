@@ -64,3 +64,34 @@ func (q *Queries) ListDocumentTypes(ctx context.Context) ([]DocumentType, error)
 	}
 	return items, nil
 }
+
+const updateDocumentType = `-- name: UpdateDocumentType :one
+UPDATE document_types
+SET
+    name = $1,
+    description = $2
+WHERE id = $3
+RETURNING
+    id,
+    name,
+    description,
+    created_at
+`
+
+type UpdateDocumentTypeParams struct {
+	Name        string      `json:"name"`
+	Description pgtype.Text `json:"description"`
+	ID          int64       `json:"id"`
+}
+
+func (q *Queries) UpdateDocumentType(ctx context.Context, arg UpdateDocumentTypeParams) (DocumentType, error) {
+	row := q.db.QueryRow(ctx, updateDocumentType, arg.Name, arg.Description, arg.ID)
+	var i DocumentType
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.CreatedAt,
+	)
+	return i, err
+}

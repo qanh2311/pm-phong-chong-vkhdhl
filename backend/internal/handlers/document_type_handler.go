@@ -1,4 +1,3 @@
-
 package handlers
 
 import (
@@ -7,12 +6,14 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	"example.com/pm-phong-chong-vkhdhl/backend/internal/models"
 	"example.com/pm-phong-chong-vkhdhl/backend/internal/repositories"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
@@ -122,4 +123,82 @@ func (h *DocumentTypeHandler) Create(
 	if err := json.NewEncoder(w).Encode(created); err != nil {
 		log.Printf("Encode created document type: %v", err)
 	}
+}
+
+
+// PUT /api/document-types/{id}
+func (h *DocumentTypeHandler) Update(
+    w http.ResponseWriter,
+    r *http.Request,
+) {
+    // 1. Lấy ID từ URL.
+    id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+
+    if err != nil || id <= 0 {
+        http.Error(w, "ID không hợp lệ", http.StatusBadRequest)
+        return
+    }
+
+    // 2. Nhận JSON.
+    var input models.CreateDocumentTypeRequest
+
+    r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+    defer r.Body.Close()
+
+    decoder := json.NewDecoder(r.Body)
+    decoder.DisallowUnknownFields()
+
+    if err := decoder.Decode(&input); err != nil {
+        http.Error(w, "JSON không hợp lệ", http.StatusBadRequest)
+        return
+    }
+
+    var extra any
+    if err := decoder.Decode(&extra); err != io.EOF {
+        http.Error(w, "JSON không hợp lệ", http.StatusBadRequest)
+        return
+    }
+
+    // 3. Validate.
+    input.Name = strings.TrimSpace(input.Name)
+    input.Description = strings.TrimSpace(input.Description)
+
+    length := utf8.RuneCountInString(input.Name)
+
+    if length < 2 || length > 150 {
+        http.Error(
+            w,
+            "Tên phải từ 2 đến 150 ký tự",
+            http.StatusBadRequest,
+        )
+        return
+    }
+
+    // 4. Gọi Repository.
+    updated, err := h.repo.Update(r.Context(), id, input)
+
+    if err != nil {
+        if errors.Is(err, pgx.ErrNoRows) {
+            http.Error(w, "Không tìm thấy loại tài liệu", http.StatusNotFound)
+            return
+        }
+
+        var pgErr *pgconn.PgError
+
+        if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+            http.Error(w, "Tên loại tài liệu đã tồn tại", http.StatusConflict)
+            return
+        }
+
+        log.Printf("UpdateDocumentType: %v", err)
+        http.Error(w, "Không thể cập nhật", http.StatusInternalServerError)
+        return
+    }
+
+    // 5. Trả dữ liệu sau khi sửa.
+    w.Header().Set("Content-Type", "application/json")
+
+    if err := json.NewEncoder(w).Encode(updated); err != nil {
+        log.Printf("Encode updated document type: %v", err)
+    }
 }

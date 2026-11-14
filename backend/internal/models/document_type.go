@@ -1,4 +1,3 @@
-
 package models
 
 // Dữ liệu React gửi lên khi thêm loại tài liệu.

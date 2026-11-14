@@ -15,4 +15,9 @@ SET
     name = sqlc.arg(name),
     description = sqlc.narg(description)
 WHERE id = sqlc.arg(id)
-RETURNING id, name, description, created_at;
+RETURNING
+    id,
+    name,
+    description,
+    created_at;
+
