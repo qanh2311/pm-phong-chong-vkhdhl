@@ -22,12 +22,14 @@ type Props = {
   document: Document;
   typeName: string;
   onBack: () => void;
+  onEdit: () => void; // Mở popup sửa thông tin tài liệu
 };
 
 export default function DocumentDetailPage({
   document,
   typeName,
   onBack,
+  onEdit, // Nhận hàm sửa từ DocumentsPage
 }: Props) {
   const [files, setFiles] = useState<DocumentFile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -114,8 +116,17 @@ export default function DocumentDetailPage({
         ← Quay lại danh sách
       </button>
 
-      <h2>{document.title}</h2>
-      <p className="record-count">Mã tài liệu: #{document.id}</p>
+      <div className="types-header">
+        <div>
+          <h2>{document.title}</h2>
+          <p className="record-count">Mã tài liệu: #{document.id}</p>
+        </div>
+
+        {/* Mở popup chỉnh sửa thông tin và đính kèm file */}
+        <button type="button" className="table-action" onClick={onEdit}>
+          Sửa thông tin
+        </button>
+      </div>
 
       <div className="detail-info">
         <p>

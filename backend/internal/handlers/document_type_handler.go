@@ -201,3 +201,46 @@ func (h *DocumentTypeHandler) Update(
 		log.Printf("Encode updated document type: %v", err)
 	}
 }
+
+
+// DELETE /api/document-types/{id}
+func (h *DocumentTypeHandler) Delete(
+    w http.ResponseWriter,
+    r *http.Request,
+) {
+    // 1. Kiểm tra ID.
+    id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+    if err != nil || id <= 0 {
+        http.Error(w, "ID không hợp lệ", http.StatusBadRequest)
+        return
+    }
+
+    // 2. Yêu cầu Repository xóa.
+    err = h.repo.Delete(r.Context(), id)
+
+    if errors.Is(err, pgx.ErrNoRows) {
+        http.Error(w, "Không tìm thấy loại tài liệu", http.StatusNotFound)
+        return
+    }
+
+    // 3. Kiểm tra khóa ngoại.
+    var pgErr *pgconn.PgError
+    if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+        http.Error(
+            w,
+            "Không thể xóa: Loại tài liệu đang được sử dụng",
+            http.StatusConflict,
+        )
+        return
+    }
+
+    if err != nil {
+        log.Printf("DeleteDocumentType: %v", err)
+        http.Error(w, "Không thể xóa loại tài liệu", http.StatusInternalServerError)
+        return
+    }
+
+    // 4. Xóa thành công.
+    w.WriteHeader(http.StatusNoContent)
+}
+

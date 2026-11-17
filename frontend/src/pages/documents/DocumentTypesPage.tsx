@@ -21,6 +21,7 @@ export default function DocumentTypesPage() {
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
+  const [deletingId, setDeletingId] = useState<number | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -110,6 +111,38 @@ export default function DocumentTypesPage() {
       setSaving(false);
     }
   }
+
+async function deleteType(item: DocumentType) {
+  // 1. Người dùng phải xác nhận.
+  if (!window.confirm(`Xóa loại tài liệu "${item.name}"?`)) {
+    return;
+  }
+
+  setDeletingId(item.id);
+  setError("");
+  setNotice("");
+
+  try {
+    // 2. Gửi DELETE lên Go Backend.
+    const response = await fetch(`/api/document-types/${item.id}`, {
+      method: "DELETE",
+    });
+
+    // 3. Hiển thị lỗi nếu đang được sử dụng.
+    if (!response.ok) {
+      throw new Error((await response.text()).trim() || "Xóa thất bại");
+    }
+
+    // 4. Tải lại danh sách.
+    setNotice("Xóa loại tài liệu thành công.");
+    setRefreshKey((key) => key + 1);
+  } catch (err) {
+    setError(err instanceof Error ? err.message : "Có lỗi xảy ra");
+  } finally {
+    setDeletingId(null);
+  }
+}
+
 
   return (
     <section className="content-card">
@@ -220,14 +253,27 @@ export default function DocumentTypesPage() {
                       <td>{item.name}</td>
                       <td>{item.description || "—"}</td>
                       <td>
-                        <button
-                          type="button"
-                          className="table-action"
-                          onClick={() => openEdit(item)}
-                          disabled={saving}
-                        >
-                           Sửa
-                        </button>
+                        <div className="file-actions">
+                          {/* Nút Sửa */}
+                          <button
+                            type="button"
+                            className="table-action"
+                            onClick={() => openEdit(item)}
+                            disabled={saving}
+                          >
+                            Sửa
+                          </button>
+
+                          {/* Nút Xóa */}
+                          <button
+                            type="button"
+                            className="delete-file-btn"
+                            disabled={deletingId !== null || saving}
+                            onClick={() => void deleteType(item)}
+                          >
+                            {deletingId === item.id ? "Đang xóa..." : "Xóa"}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}

@@ -5,8 +5,8 @@ import (
 
 	"example.com/pm-phong-chong-vkhdhl/backend/internal/models"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type DocumentFileRepository struct {
@@ -120,23 +120,22 @@ func (repo *DocumentFileRepository) Get(
 	return f, err
 }
 
-
 func (repo *DocumentFileRepository) Delete(
-    ctx context.Context,
-    fileID int64,
+	ctx context.Context,
+	fileID int64,
 ) error {
-    result, err := repo.pool.Exec(
-        ctx,
-        `DELETE FROM document_files WHERE id = $1`,
-        fileID,
-    )
-    if err != nil {
-        return err
-    }
+	result, err := repo.pool.Exec(
+		ctx,
+		`DELETE FROM document_files WHERE id = $1`,
+		fileID,
+	)
+	if err != nil {
+		return err
+	}
 
-    if result.RowsAffected() == 0 {
-        return pgx.ErrNoRows
-    }
+	if result.RowsAffected() == 0 {
+		return pgx.ErrNoRows
+	}
 
-    return nil
+	return nil
 }

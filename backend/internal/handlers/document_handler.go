@@ -6,12 +6,14 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	"example.com/pm-phong-chong-vkhdhl/backend/internal/models"
 	"example.com/pm-phong-chong-vkhdhl/backend/internal/repositories"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
@@ -164,4 +166,150 @@ func (h *DocumentHandler) Create(
 	if err := json.NewEncoder(w).Encode(created); err != nil {
 		log.Printf("Encode created document: %v", err)
 	}
+}
+
+// ======================================
+// PUT /api/documents/{id}
+// CẬP NHẬT THÔNG TIN TÀI LIỆU
+// ======================================
+
+func (h *DocumentHandler) Update(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	// 1. Lấy ID tài liệu từ URL.
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+
+	if err != nil || id <= 0 {
+		http.Error(w, "ID tài liệu không hợp lệ", http.StatusBadRequest)
+		return
+	}
+
+	// 2. Đọc JSON từ React.
+	var input models.CreateDocumentRequest
+
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	defer r.Body.Close()
+
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+
+	if err := decoder.Decode(&input); err != nil {
+		http.Error(w, "JSON không hợp lệ", http.StatusBadRequest)
+		return
+	}
+
+	// Không cho phép gửi nhiều JSON.
+	var extra any
+
+	if err := decoder.Decode(&extra); err != io.EOF {
+		http.Error(w, "JSON không hợp lệ", http.StatusBadRequest)
+		return
+	}
+
+	// 3. Chuẩn hóa dữ liệu.
+	input.Title = strings.TrimSpace(input.Title)
+	input.Description = strings.TrimSpace(input.Description)
+
+	// Kiểm tra tiêu đề.
+	titleLength := utf8.RuneCountInString(input.Title)
+
+	if titleLength < 2 || titleLength > 255 {
+		http.Error(
+			w,
+			"Tiêu đề phải có từ 2 đến 255 ký tự",
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	// Kiểm tra loại tài liệu.
+	if input.DocumentTypeID <= 0 {
+		http.Error(
+			w,
+			"Loại tài liệu không hợp lệ",
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	// 4. Gọi Repository cập nhật PostgreSQL.
+	updated, err := h.repo.Update(r.Context(), id, input)
+
+	// Không tìm thấy hồ sơ.
+	if errors.Is(err, pgx.ErrNoRows) {
+		http.Error(w, "Không tìm thấy tài liệu", http.StatusNotFound)
+		return
+	}
+
+	// Kiểm tra lỗi ràng buộc PostgreSQL.
+	var pgErr *pgconn.PgError
+
+	if errors.As(err, &pgErr) {
+		switch pgErr.Code {
+		case "23503":
+			http.Error(w, "Loại tài liệu không tồn tại", http.StatusBadRequest)
+			return
+
+		case "23514", "22001":
+			http.Error(w, "Dữ liệu không hợp lệ", http.StatusBadRequest)
+			return
+		}
+	}
+
+	// Lỗi khác.
+	if err != nil {
+		log.Printf("UpdateDocument: %v", err)
+		http.Error(w, "Không thể cập nhật tài liệu", http.StatusInternalServerError)
+		return
+	}
+
+	// 5. Trả tài liệu vừa cập nhật về React.
+	w.Header().Set("Content-Type", "application/json")
+
+	if err := json.NewEncoder(w).Encode(updated); err != nil {
+		log.Printf("Encode updated document: %v", err)
+	}
+}
+
+
+// DELETE /api/documents/{id}
+func (h *DocumentHandler) Delete(
+    w http.ResponseWriter,
+    r *http.Request,
+) {
+    // 1. Kiểm tra ID.
+    id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+    if err != nil || id <= 0 {
+        http.Error(w, "ID không hợp lệ", http.StatusBadRequest)
+        return
+    }
+
+    // 2. Xóa hồ sơ trong database.
+    err = h.repo.Delete(r.Context(), id)
+
+    if errors.Is(err, pgx.ErrNoRows) {
+        http.Error(w, "Không tìm thấy tài liệu", http.StatusNotFound)
+        return
+    }
+
+    // 3. Chặn xóa nếu còn file đính kèm.
+    var pgErr *pgconn.PgError
+    if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+        http.Error(
+            w,
+            "Không thể xóa: Tài liệu vẫn còn file đính kèm",
+            http.StatusConflict,
+        )
+        return
+    }
+
+    if err != nil {
+        log.Printf("DeleteDocument: %v", err)
+        http.Error(w, "Không thể xóa tài liệu", http.StatusInternalServerError)
+        return
+    }
+
+    // 4. Xóa thành công.
+    w.WriteHeader(http.StatusNoContent)
 }

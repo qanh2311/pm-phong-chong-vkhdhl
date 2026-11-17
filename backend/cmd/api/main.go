@@ -14,34 +14,45 @@ import (
 )
 
 func main() {
-	// 1. Đọc biến môi trường.
+
+	// =====================================
+	// 1. ĐỌC BIẾN MÔI TRƯỜNG
+	// =====================================
+
 	if err := godotenv.Load(".env"); err != nil {
 		log.Println("Không tìm thấy .env, dùng biến môi trường hiện có")
 	}
 
-	// 2. Kết nối PostgreSQL.
+	// =====================================
+	// 2. KẾT NỐI POSTGRESQL
+	// =====================================
+
 	pool, err := database.ConnectDB(context.Background())
 	if err != nil {
 		log.Fatal("Không kết nối được database: ", err)
 	}
 	defer pool.Close()
 
-	// 3. Khởi tạo sqlc.
+	// =====================================
+	// 3. KHỞI TẠO SQLC
+	// =====================================
+
 	queries := db.New(pool)
 
 	// =====================================
-	// 4. KHỞI TẠO REPOSITORY VÀ HANDLER
+	// 4. KHỞI TẠO REPOSITORY & HANDLER
 	// =====================================
 
-	// Quản lý loại tài liệu.
-	documentTypeRepo := repositories.NewDocumentTypeRepository(queries)
+	// 4.1. Quản lý loại tài liệu
+	documentTypeRepo := repositories.NewDocumentTypeRepository(queries, pool)
 	documentTypeHandler := handlers.NewDocumentTypeHandler(documentTypeRepo)
 
-	// Quản lý tài liệu.
-	documentRepo := repositories.NewDocumentRepository(queries)
+	// 4.2. Quản lý tài liệu kỹ thuật
+	// Truyền cả queries và pool để hỗ trợ Update().
+	documentRepo := repositories.NewDocumentRepository(queries, pool)
 	documentHandler := handlers.NewDocumentHandler(documentRepo)
 
-	// Quản lý file đính kèm.
+	// 4.3. Quản lý file đính kèm
 	documentFileRepo := repositories.NewDocumentFileRepository(pool)
 	documentFileHandler := handlers.NewDocumentFileHandler(
 		documentFileRepo,
@@ -49,12 +60,15 @@ func main() {
 	)
 
 	// =====================================
-	// 5. KHỞI TẠO ROUTER
+	// 5. KHỞI TẠO HTTP ROUTER
 	// =====================================
 
 	mux := http.NewServeMux()
 
-	// Health check.
+	// =====================================
+	// 6. API KIỂM TRA SERVER
+	// =====================================
+
 	mux.HandleFunc("GET /api/health", func(
 		w http.ResponseWriter,
 		r *http.Request,
@@ -63,37 +77,66 @@ func main() {
 	})
 
 	// =====================================
-	// 6. API LOẠI TÀI LIỆU
+	// 7. API QUẢN LÝ LOẠI TÀI LIỆU
 	// =====================================
 
-	mux.HandleFunc("GET /api/document-types", documentTypeHandler.List)
-	mux.HandleFunc("POST /api/document-types", documentTypeHandler.Create)
-	mux.HandleFunc("PUT /api/document-types/{id}", documentTypeHandler.Update)
+	// GET: Danh sách loại tài liệu
+	mux.HandleFunc(
+		"GET /api/document-types",
+		documentTypeHandler.List,
+	)
+
+	// POST: Thêm loại tài liệu
+	mux.HandleFunc(
+		"POST /api/document-types",
+		documentTypeHandler.Create,
+	)
+
+	// PUT: Sửa loại tài liệu
+	mux.HandleFunc(
+		"PUT /api/document-types/{id}",
+		documentTypeHandler.Update,
+	)
 
 	// =====================================
-	// 7. API TÀI LIỆU
+	// 8. API QUẢN LÝ TÀI LIỆU KỸ THUẬT
 	// =====================================
 
-	mux.HandleFunc("GET /api/documents", documentHandler.List)
-	mux.HandleFunc("POST /api/documents", documentHandler.Create)
+	// GET: Danh sách tài liệu
+	mux.HandleFunc(
+		"GET /api/documents",
+		documentHandler.List,
+	)
+
+	// POST: Thêm tài liệu
+	mux.HandleFunc(
+		"POST /api/documents",
+		documentHandler.Create,
+	)
+
+	// PUT: Sửa thông tin tài liệu
+	mux.HandleFunc(
+		"PUT /api/documents/{id}",
+		documentHandler.Update,
+	)
 
 	// =====================================
-	// 8. API FILE ĐÍNH KÈM
+	// 9. API QUẢN LÝ FILE ĐÍNH KÈM
 	// =====================================
 
-	// GET danh sách file theo tài liệu.
+	// GET: Danh sách file thuộc tài liệu
 	mux.HandleFunc(
 		"GET /api/documents/{id}/files",
 		documentFileHandler.List,
 	)
 
-	// POST upload file.
+	// POST: Upload file vào tài liệu
 	mux.HandleFunc(
 		"POST /api/documents/{id}/files",
 		documentFileHandler.Upload,
 	)
 
-	// Xem file.
+	// GET: Xem file PDF hoặc ảnh
 	mux.HandleFunc(
 		"GET /api/files/{id}/view",
 		func(w http.ResponseWriter, r *http.Request) {
@@ -101,7 +144,7 @@ func main() {
 		},
 	)
 
-	// Tải file xuống.
+	// GET: Tải file về máy
 	mux.HandleFunc(
 		"GET /api/files/{id}/download",
 		func(w http.ResponseWriter, r *http.Request) {
@@ -109,13 +152,26 @@ func main() {
 		},
 	)
 
-    // Xóa file
-    mux.HandleFunc(
-    "DELETE /api/files/{id}",
-    documentFileHandler.Delete,
+	// DELETE: Xóa file đính kèm
+	mux.HandleFunc(
+		"DELETE /api/files/{id}",
+		documentFileHandler.Delete,
+	)
+
+	// Xóa loại tài liệu chưa được sử dụng.
+mux.HandleFunc(
+    "DELETE /api/document-types/{id}",
+    documentTypeHandler.Delete,
 )
+
+// Xóa hồ sơ chưa có file đính kèm.
+mux.HandleFunc(
+    "DELETE /api/documents/{id}",
+    documentHandler.Delete,
+)
+
 	// =====================================
-	// 9. KHỞI ĐỘNG SERVER
+	// 10. KHỞI ĐỘNG HTTP SERVER
 	// =====================================
 
 	log.Println("Server chạy tại http://localhost:8080")

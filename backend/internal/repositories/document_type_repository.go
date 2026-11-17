@@ -7,19 +7,26 @@ import (
 	"example.com/pm-phong-chong-vkhdhl/backend/internal/models"
 
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+
 type DocumentTypeRepository struct {
-	queries *db.Queries
+    queries *db.Queries
+    pool    *pgxpool.Pool
 }
 
 func NewDocumentTypeRepository(
-	queries *db.Queries,
+    queries *db.Queries,
+    pool *pgxpool.Pool,
 ) *DocumentTypeRepository {
-	return &DocumentTypeRepository{
-		queries: queries,
-	}
+    return &DocumentTypeRepository{
+        queries: queries,
+        pool:    pool,
+    }
 }
+
 
 // Chuyển dữ liệu database sang response API.
 func toDocumentTypeResponse(
@@ -123,4 +130,28 @@ func (repo *DocumentTypeRepository) Update(
 		row.Name,
 		row.Description,
 	), nil
+}
+
+
+// DELETE: Xóa loại tài liệu.
+// PostgreSQL sẽ chặn nếu documents đang sử dụng loại này.
+func (repo *DocumentTypeRepository) Delete(
+    ctx context.Context,
+    id int64,
+) error {
+    result, err := repo.pool.Exec(ctx,
+        `DELETE FROM document_types WHERE id = $1`,
+        id,
+    )
+
+    if err != nil {
+        return err
+    }
+
+    // Không có bản ghi nào được xóa.
+    if result.RowsAffected() == 0 {
+        return pgx.ErrNoRows
+    }
+
+    return nil
 }

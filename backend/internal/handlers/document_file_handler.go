@@ -153,11 +153,11 @@ func (h *DocumentFileHandler) Upload(
 
 	detected := http.DetectContentType(data)
 	log.Printf(
-    "UPLOAD DEBUG: ext=%q, detected=%q, size=%d",
-    ext,
-    detected,
-    len(data),
-)
+		"UPLOAD DEBUG: ext=%q, detected=%q, size=%d",
+		ext,
+		detected,
+		len(data),
+	)
 	valid := false
 
 	switch ext {
@@ -335,55 +335,53 @@ func (h *DocumentFileHandler) ServeFile(
 	)
 }
 
-
 // DELETE /api/files/{id}
 func (h *DocumentFileHandler) Delete(
-    w http.ResponseWriter,
-    r *http.Request,
+	w http.ResponseWriter,
+	r *http.Request,
 ) {
-    id, err := parseFileID(r, "id")
-    if err != nil {
-        http.Error(w, "ID không hợp lệ", http.StatusBadRequest)
-        return
-    }
+	id, err := parseFileID(r, "id")
+	if err != nil {
+		http.Error(w, "ID không hợp lệ", http.StatusBadRequest)
+		return
+	}
 
-    // 1. Lấy thông tin file từ PostgreSQL.
-    stored, err := h.repo.Get(r.Context(), id)
-    if errors.Is(err, pgx.ErrNoRows) {
-        http.Error(w, "Không tìm thấy file", http.StatusNotFound)
-        return
-    }
-    if err != nil {
-        http.Error(w, "Lỗi database", http.StatusInternalServerError)
-        return
-    }
+	// 1. Lấy thông tin file từ PostgreSQL.
+	stored, err := h.repo.Get(r.Context(), id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		http.Error(w, "Không tìm thấy file", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		http.Error(w, "Lỗi database", http.StatusInternalServerError)
+		return
+	}
 
-    // 2. Kiểm tra tên file lưu trữ, chặn đường dẫn bất hợp lệ.
-    name := stored.StoragePath
-    if name == "" || name == "." || name == ".." ||
-        strings.ContainsAny(name, "/\\") {
-        http.Error(w, "Đường dẫn không hợp lệ", http.StatusInternalServerError)
-        return
-    }
+	// 2. Kiểm tra tên file lưu trữ, chặn đường dẫn bất hợp lệ.
+	name := stored.StoragePath
+	if name == "" || name == "." || name == ".." ||
+		strings.ContainsAny(name, "/\\") {
+		http.Error(w, "Đường dẫn không hợp lệ", http.StatusInternalServerError)
+		return
+	}
 
-    filePath := filepath.Join(h.storageDir, name)
+	filePath := filepath.Join(h.storageDir, name)
 
-    // 3. Xóa file vật lý.
-    err = os.Remove(filePath)
-    if err != nil && !errors.Is(err, os.ErrNotExist) {
-        log.Printf("Delete physical file: %v", err)
-        http.Error(w, "Không thể xóa file", http.StatusInternalServerError)
-        return
-    }
+	// 3. Xóa file vật lý.
+	err = os.Remove(filePath)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		log.Printf("Delete physical file: %v", err)
+		http.Error(w, "Không thể xóa file", http.StatusInternalServerError)
+		return
+	}
 
-    // 4. Xóa bản ghi database.
-    if err := h.repo.Delete(r.Context(), id); err != nil {
-        log.Printf("Delete file metadata: %v", err)
-        http.Error(w, "Không thể xóa thông tin file", http.StatusInternalServerError)
-        return
-    }
+	// 4. Xóa bản ghi database.
+	if err := h.repo.Delete(r.Context(), id); err != nil {
+		log.Printf("Delete file metadata: %v", err)
+		http.Error(w, "Không thể xóa thông tin file", http.StatusInternalServerError)
+		return
+	}
 
-    // 204: Xóa thành công.
-    w.WriteHeader(http.StatusNoContent)
+	// 204: Xóa thành công.
+	w.WriteHeader(http.StatusNoContent)
 }
-
