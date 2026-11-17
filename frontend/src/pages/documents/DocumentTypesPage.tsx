@@ -238,7 +238,7 @@ async function deleteType(item: DocumentType) {
             <table className="document-types-table">
               <thead>
                 <tr>
-                  <th>ID</th>
+                  <th>STT</th>
                   <th>Tên loại tài liệu</th>
                   <th>Mô tả</th>
                   <th>Thao tác</th>
@@ -246,10 +246,10 @@ async function deleteType(item: DocumentType) {
               </thead>
               <tbody>
                 {[...items]
-                  .sort((a, b) => a.id - b.id)
-                  .map((item) => (
+                  .sort((a, b) => b.id - a.id)
+                  .map((item, index) => (
                     <tr key={item.id}>
-                      <td>{item.id}</td>
+                      <td>{index + 1}</td>
                       <td>{item.name}</td>
                       <td>{item.description || "—"}</td>
                       <td>

@@ -740,7 +740,7 @@ export default function DocumentsPage() {
             <table className="document-types-table">
               <thead>
                 <tr>
-                  <th>ID</th>
+                  <th>STT</th>
                   <th>Tiêu đề</th>
                   <th>Loại tài liệu</th>
                   <th>Mô tả</th>
@@ -748,48 +748,50 @@ export default function DocumentsPage() {
                 </tr>
               </thead>
               <tbody>
-                {documents.map((item) => (
-                  <tr key={item.id}>
-                    <td>{item.id}</td>
-                    <td>{item.title}</td>
-                    <td>{typeName(item.document_type_id)}</td>
-                    <td>{item.description || "—"}</td>
+                {[...documents]
+                  .sort((a, b) => b.id - a.id)
+                  .map((item, index) => (
+                    <tr key={item.id}>
+                      <td>{index + 1}</td>
+                      <td>{item.title}</td>
+                      <td>{typeName(item.document_type_id)}</td>
+                      <td>{item.description || "—"}</td>
 
-                    <td>
-                      <div className="file-actions">
-                        {/* 1. NÚT XEM CHI TIẾT */}
-                        <button
-                          type="button"
-                          className="table-action"
-                          disabled={deletingId !== null}
-                          onClick={() => setSelectedDocument(item)}
-                        >
-                          Chi tiết
-                        </button>
+                      <td>
+                        <div className="file-actions">
+                          {/* 1. NÚT XEM CHI TIẾT */}
+                          <button
+                            type="button"
+                            className="table-action"
+                            disabled={deletingId !== null}
+                            onClick={() => setSelectedDocument(item)}
+                          >
+                            Chi tiết
+                          </button>
 
-                        {/* 2. NÚT SỬA TÀI LIỆU */}
-                        <button
-                          type="button"
-                          className="table-action"
-                          disabled={saving || deletingId !== null}
-                          onClick={() => openEdit(item)}
-                        >
-                          Sửa
-                        </button>
+                          {/* 2. NÚT SỬA TÀI LIỆU */}
+                          <button
+                            type="button"
+                            className="table-action"
+                            disabled={saving || deletingId !== null}
+                            onClick={() => openEdit(item)}
+                          >
+                            Sửa
+                          </button>
 
-                        {/* 3. NÚT XÓA TÀI LIỆU */}
-                        <button
-                          type="button"
-                          className="delete-file-btn"
-                          disabled={deletingId !== null || saving}
-                          onClick={() => void deleteDocument(item)}
-                        >
-                          {deletingId === item.id ? "Đang xóa..." : "Xóa"}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                          {/* 3. NÚT XÓA TÀI LIỆU */}
+                          <button
+                            type="button"
+                            className="delete-file-btn"
+                            disabled={deletingId !== null || saving}
+                            onClick={() => void deleteDocument(item)}
+                          >
+                            {deletingId === item.id ? "Đang xóa..." : "Xóa"}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
               </tbody>
             </table>
           </div>
