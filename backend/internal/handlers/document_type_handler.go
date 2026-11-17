@@ -32,7 +32,17 @@ func (h *DocumentTypeHandler) List(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	types, err := h.repo.List(r.Context())
+	search := strings.TrimSpace(r.URL.Query().Get("q"))
+	if utf8.RuneCountInString(search) > 255 {
+		http.Error(
+			w,
+			"Từ khóa tìm kiếm không được vượt quá 255 ký tự",
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	types, err := h.repo.List(r.Context(), search)
 
 	if err != nil {
 		log.Printf("ListDocumentTypes: %v", err)
@@ -243,4 +253,3 @@ func (h *DocumentTypeHandler) Delete(
     // 4. Xóa thành công.
     w.WriteHeader(http.StatusNoContent)
 }
-

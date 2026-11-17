@@ -37,11 +37,14 @@ func (q *Queries) CreateDocumentType(ctx context.Context, arg CreateDocumentType
 const listDocumentTypes = `-- name: ListDocumentTypes :many
 SELECT id, name, description, created_at
 FROM document_types
+WHERE $1::text = ''
+   OR name ILIKE '%' || $1::text || '%'
+   OR COALESCE(description, '') ILIKE '%' || $1::text || '%'
 ORDER BY name ASC, id ASC
 `
 
-func (q *Queries) ListDocumentTypes(ctx context.Context) ([]DocumentType, error) {
-	rows, err := q.db.Query(ctx, listDocumentTypes)
+func (q *Queries) ListDocumentTypes(ctx context.Context, search string) ([]DocumentType, error) {
+	rows, err := q.db.Query(ctx, listDocumentTypes, search)
 	if err != nil {
 		return nil, err
 	}

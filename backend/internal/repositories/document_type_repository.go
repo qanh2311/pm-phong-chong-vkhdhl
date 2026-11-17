@@ -51,8 +51,9 @@ func toDocumentTypeResponse(
 // GET: Lấy toàn bộ loại tài liệu.
 func (repo *DocumentTypeRepository) List(
 	ctx context.Context,
+	search string,
 ) ([]models.DocumentTypeResponse, error) {
-	rows, err := repo.queries.ListDocumentTypes(ctx)
+	rows, err := repo.queries.ListDocumentTypes(ctx, search)
 
 	if err != nil {
 		return nil, err

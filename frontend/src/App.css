@@ -178,6 +178,38 @@ button { font: inherit; cursor: pointer; }
   cursor: not-allowed;
 }
 
+.list-filters {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.filter-field {
+  display: flex;
+  flex: 1 1 220px;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 380px;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.filter-field input,
+.filter-field select {
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 11px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: white;
+  color: #243247;
+  font: inherit;
+  font-weight: 400;
+}
+
 
 /* ===== 4. TABLE ===== */
 

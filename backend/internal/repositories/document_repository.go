@@ -57,9 +57,14 @@ func toDocumentResponse(
 
 func (repo *DocumentRepository) List(
 	ctx context.Context,
+	search string,
+	documentTypeID int64,
 ) ([]models.DocumentResponse, error) {
 
-	rows, err := repo.queries.ListDocuments(ctx)
+	rows, err := repo.queries.ListDocuments(ctx, db.ListDocumentsParams{
+		Search:         search,
+		DocumentTypeID: documentTypeID,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -195,4 +200,3 @@ func (repo *DocumentRepository) Delete(
 
     return nil
 }
-

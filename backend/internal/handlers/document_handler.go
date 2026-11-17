@@ -39,7 +39,27 @@ func (h *DocumentHandler) List(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	documents, err := h.repo.List(r.Context())
+	search := strings.TrimSpace(r.URL.Query().Get("q"))
+	if utf8.RuneCountInString(search) > 255 {
+		http.Error(
+			w,
+			"Từ khóa tìm kiếm không được vượt quá 255 ký tự",
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	documentTypeID := int64(0)
+	if rawTypeID := r.URL.Query().Get("type_id"); rawTypeID != "" {
+		parsedID, err := strconv.ParseInt(rawTypeID, 10, 64)
+		if err != nil || parsedID <= 0 {
+			http.Error(w, "Loại tài liệu không hợp lệ", http.StatusBadRequest)
+			return
+		}
+		documentTypeID = parsedID
+	}
+
+	documents, err := h.repo.List(r.Context(), search, documentTypeID)
 
 	if err != nil {
 		log.Printf("ListDocuments: %v", err)

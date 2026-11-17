@@ -53,8 +53,22 @@ func (q *Queries) CreateDocument(ctx context.Context, arg CreateDocumentParams) 
 const listDocuments = `-- name: ListDocuments :many
 SELECT id, document_type_id, title, description
 FROM documents
+WHERE (
+    $1::text = ''
+    OR title ILIKE '%' || $1::text || '%'
+    OR COALESCE(description, '') ILIKE '%' || $1::text || '%'
+)
+AND (
+    $2::bigint = 0
+    OR document_type_id = $2::bigint
+)
 ORDER BY id DESC
 `
+
+type ListDocumentsParams struct {
+	Search         string `json:"search"`
+	DocumentTypeID int64  `json:"document_type_id"`
+}
 
 type ListDocumentsRow struct {
 	ID             int64       `json:"id"`
@@ -63,8 +77,8 @@ type ListDocumentsRow struct {
 	Description    pgtype.Text `json:"description"`
 }
 
-func (q *Queries) ListDocuments(ctx context.Context) ([]ListDocumentsRow, error) {
-	rows, err := q.db.Query(ctx, listDocuments)
+func (q *Queries) ListDocuments(ctx context.Context, arg ListDocumentsParams) ([]ListDocumentsRow, error) {
+	rows, err := q.db.Query(ctx, listDocuments, arg.Search, arg.DocumentTypeID)
 	if err != nil {
 		return nil, err
 	}

@@ -45,6 +45,8 @@ export default function DocumentsPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedFilterTypeId, setSelectedFilterTypeId] = useState("");
   const [selectedDocument, setSelectedDocument] = useState<Document | null>(
     null,
   );
@@ -90,8 +92,17 @@ export default function DocumentsPage() {
       setError("");
 
       try {
+        const params = new URLSearchParams();
+        const query = searchQuery.trim();
+        if (query) params.set("q", query);
+        if (selectedFilterTypeId) {
+          params.set("type_id", selectedFilterTypeId);
+        }
+        const queryString = params.toString();
         const [documentsResponse, typesResponse] = await Promise.all([
-          fetch("/api/documents", { signal: controller.signal }),
+          fetch(`/api/documents${queryString ? `?${queryString}` : ""}`, {
+            signal: controller.signal,
+          }),
           fetch("/api/document-types", { signal: controller.signal }),
         ]);
 
@@ -121,9 +132,12 @@ export default function DocumentsPage() {
       }
     }
 
-    void load();
-    return () => controller.abort();
-  }, [refreshKey]);
+    const timer = window.setTimeout(() => void load(), 300);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [refreshKey, searchQuery, selectedFilterTypeId]);
 
   // ==========================================
   // 5. GET: NẠP FILE ĐÃ ĐÍNH KÈM KHI MỞ FORM SỬA
@@ -719,6 +733,45 @@ export default function DocumentsPage() {
           {notice}
         </p>
       )}
+      <div className="list-filters">
+        <label className="filter-field" htmlFor="document-search">
+          <span>Tìm tài liệu</span>
+          <input
+            id="document-search"
+            type="search"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder="Nhập tiêu đề hoặc mô tả..."
+            maxLength={255}
+          />
+        </label>
+        <label className="filter-field" htmlFor="document-type-filter">
+          <span>Lọc theo loại tài liệu</span>
+          <select
+            id="document-type-filter"
+            value={selectedFilterTypeId}
+            onChange={(event) => setSelectedFilterTypeId(event.target.value)}
+          >
+            <option value="">Tất cả loại tài liệu</option>
+            {types.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          className="refresh-btn secondary-btn"
+          disabled={!searchQuery && !selectedFilterTypeId}
+          onClick={() => {
+            setSearchQuery("");
+            setSelectedFilterTypeId("");
+          }}
+        >
+          Xóa bộ lọc
+        </button>
+      </div>
       {loading && <p>Đang tải dữ liệu...</p>}
       {error && (
         <p className="error-message" role="alert">
@@ -734,7 +787,7 @@ export default function DocumentsPage() {
             </p>
           )}
           <p className="record-count">
-            Tổng số tài liệu: <strong>{documents.length}</strong>
+            Số tài liệu tìm thấy: <strong>{documents.length}</strong>
           </p>
           <div className="table-scroll">
             <table className="document-types-table">
@@ -796,7 +849,11 @@ export default function DocumentsPage() {
             </table>
           </div>
           {documents.length === 0 && (
-            <p className="empty-message">Chưa có tài liệu nào.</p>
+            <p className="empty-message">
+              {searchQuery.trim() || selectedFilterTypeId
+                ? "Không tìm thấy tài liệu phù hợp."
+                : "Chưa có tài liệu nào."}
+            </p>
           )}
         </>
       )}

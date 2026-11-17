@@ -2,6 +2,15 @@
 -- name: ListDocuments :many
 SELECT id, document_type_id, title, description
 FROM documents
+WHERE (
+    sqlc.arg(search)::text = ''
+    OR title ILIKE '%' || sqlc.arg(search)::text || '%'
+    OR COALESCE(description, '') ILIKE '%' || sqlc.arg(search)::text || '%'
+)
+AND (
+    sqlc.arg(document_type_id)::bigint = 0
+    OR document_type_id = sqlc.arg(document_type_id)::bigint
+)
 ORDER BY id DESC;
 
 -- name: CreateDocument :one

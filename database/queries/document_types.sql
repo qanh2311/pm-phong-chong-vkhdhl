@@ -2,7 +2,10 @@
 -- name: ListDocumentTypes :many
 SELECT id, name, description, created_at
 FROM document_types
-ORDER BY id ASC;
+WHERE sqlc.arg(search)::text = ''
+   OR name ILIKE '%' || sqlc.arg(search)::text || '%'
+   OR COALESCE(description, '') ILIKE '%' || sqlc.arg(search)::text || '%'
+ORDER BY name ASC, id ASC;
 
 -- name: CreateDocumentType :one
 INSERT INTO document_types (name, description)

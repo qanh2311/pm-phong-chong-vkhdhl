@@ -11,6 +11,7 @@ export default function DocumentTypesPage() {
   const [items, setItems] = useState<DocumentType[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [searchQuery, setSearchQuery] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -30,9 +31,16 @@ export default function DocumentTypesPage() {
       setLoading(true);
       setError("");
       try {
-        const response = await fetch("/api/document-types", {
-          signal: controller.signal,
-        });
+        const params = new URLSearchParams();
+        const query = searchQuery.trim();
+        if (query) params.set("q", query);
+        const queryString = params.toString();
+        const response = await fetch(
+          `/api/document-types${queryString ? `?${queryString}` : ""}`,
+          {
+            signal: controller.signal,
+          },
+        );
         if (!response.ok) throw new Error("Không thể tải loại tài liệu");
         const data: unknown = await response.json();
         if (!Array.isArray(data)) throw new Error("Dữ liệu API không hợp lệ");
@@ -45,9 +53,12 @@ export default function DocumentTypesPage() {
         if (!controller.signal.aborted) setLoading(false);
       }
     }
-    void load();
-    return () => controller.abort();
-  }, [refreshKey]);
+    const timer = window.setTimeout(() => void load(), 300);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [refreshKey, searchQuery]);
 
   function openCreate() {
     setEditingId(null);
@@ -222,6 +233,27 @@ async function deleteType(item: DocumentType) {
           {notice}
         </p>
       )}
+      <div className="list-filters">
+        <label className="filter-field" htmlFor="document-type-search">
+          <span>Tìm loại tài liệu</span>
+          <input
+            id="document-type-search"
+            type="search"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder="Nhập tên hoặc mô tả..."
+            maxLength={255}
+          />
+        </label>
+        <button
+          type="button"
+          className="refresh-btn secondary-btn"
+          disabled={!searchQuery}
+          onClick={() => setSearchQuery("")}
+        >
+          Xóa tìm kiếm
+        </button>
+      </div>
       {loading && <p>Đang tải dữ liệu...</p>}
       {error && (
         <p className="error-message" role="alert">
@@ -232,7 +264,7 @@ async function deleteType(item: DocumentType) {
       {!loading && !error && (
         <>
           <p className="record-count">
-            Tổng số loại tài liệu: <strong>{items.length}</strong>
+            Số loại tài liệu tìm thấy: <strong>{items.length}</strong>
           </p>
           <div className="table-scroll">
             <table className="document-types-table">
@@ -281,7 +313,11 @@ async function deleteType(item: DocumentType) {
             </table>
           </div>
           {items.length === 0 && (
-            <p className="empty-message">Chưa có loại tài liệu nào.</p>
+            <p className="empty-message">
+              {searchQuery.trim()
+                ? "Không tìm thấy loại tài liệu phù hợp."
+                : "Chưa có loại tài liệu nào."}
+            </p>
           )}
         </>
       )}
