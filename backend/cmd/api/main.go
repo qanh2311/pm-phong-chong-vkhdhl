@@ -58,6 +58,9 @@ func main() {
 		documentFileRepo,
 		"uploads",
 	)
+	// 4.4. Quản lý nhóm phân loại VKHDHL
+	wmdGroupRepo := repositories.NewWMDGroupRepository(queries)
+	wmdGroupHandler := handlers.NewWMDGroupHandler(wmdGroupRepo)
 
 	// =====================================
 	// 5. KHỞI TẠO HTTP ROUTER
@@ -159,16 +162,37 @@ func main() {
 	)
 
 	// Xóa loại tài liệu chưa được sử dụng.
-mux.HandleFunc(
-    "DELETE /api/document-types/{id}",
-    documentTypeHandler.Delete,
-)
+	mux.HandleFunc(
+		"DELETE /api/document-types/{id}",
+		documentTypeHandler.Delete,
+	)
 
-// Xóa hồ sơ chưa có file đính kèm.
-mux.HandleFunc(
-    "DELETE /api/documents/{id}",
-    documentHandler.Delete,
-)
+	// Xóa hồ sơ chưa có file đính kèm.
+	mux.HandleFunc(
+		"DELETE /api/documents/{id}",
+		documentHandler.Delete,
+	)
+
+	// =====================================
+	// API UC1 - NHÓM PHÂN LOẠI VKHDHL
+	// =====================================
+
+	// GET: Lấy danh sách nhóm phân loại
+	mux.HandleFunc(
+		"GET /api/wmd-groups",
+		wmdGroupHandler.List,
+	)
+
+	// POST: Thêm nhóm phân loại VKHDHL
+	mux.HandleFunc(
+		"POST /api/wmd-groups",
+		wmdGroupHandler.Create,
+	)
+	// PUT: Sửa nhóm phân loại VKHDHL.
+	mux.HandleFunc(
+		"PUT /api/wmd-groups/{id}",
+		wmdGroupHandler.Update,
+	)
 
 	// =====================================
 	// 10. KHỞI ĐỘNG HTTP SERVER

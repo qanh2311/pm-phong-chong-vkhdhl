@@ -6,10 +6,9 @@ import (
 	"example.com/pm-phong-chong-vkhdhl/backend/internal/db"
 	"example.com/pm-phong-chong-vkhdhl/backend/internal/models"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/jackc/pgx/v5"
-
 )
 
 // Repository làm việc với PostgreSQL thông qua sqlc.
@@ -178,25 +177,24 @@ func (repo *DocumentRepository) Update(
 	), nil
 }
 
-
 // DELETE: Xóa hồ sơ tài liệu.
 // PostgreSQL chặn nếu còn bản ghi trong document_files.
 func (repo *DocumentRepository) Delete(
-    ctx context.Context,
-    id int64,
+	ctx context.Context,
+	id int64,
 ) error {
-    result, err := repo.pool.Exec(ctx,
-        `DELETE FROM documents WHERE id = $1`,
-        id,
-    )
+	result, err := repo.pool.Exec(ctx,
+		`DELETE FROM documents WHERE id = $1`,
+		id,
+	)
 
-    if err != nil {
-        return err
-    }
+	if err != nil {
+		return err
+	}
 
-    if result.RowsAffected() == 0 {
-        return pgx.ErrNoRows
-    }
+	if result.RowsAffected() == 0 {
+		return pgx.ErrNoRows
+	}
 
-    return nil
+	return nil
 }

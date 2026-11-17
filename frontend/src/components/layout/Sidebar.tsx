@@ -8,9 +8,10 @@ export default function Sidebar({
     onNavigate,
 }: SidebarProps) {
     const menus = [
-        {id: "dashboard", label: "Tổng quan"},
-        {id: "document-types", label: "Loại tài liệu"},
-        {id: "documents", label: "Tài liệu kỹ thuật"},
+      { id: "dashboard", label: "Tổng quan" },
+      { id: "document-types", label: "Loại tài liệu" },
+      { id: "documents", label: "Tài liệu kỹ thuật" },
+      { id: "wmd-groups", label: "Nhóm phân loại VKHDHL" },
     ];
 
     return (

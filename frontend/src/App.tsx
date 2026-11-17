@@ -2,6 +2,7 @@ import { useState } from "react";
 import DashboardLayout from "./layouts/DashboardLayout";
 import DocumentTypesPage from "./pages/documents/DocumentTypesPage";
 import DocumentsPage from "./pages/documents/DocumentsPage";
+import WMDGroupsPage from "./pages/wmd/WMDGroupsPage";
 
 import "./App.css";
 
@@ -12,6 +13,7 @@ function App() {
     dashboard: "Tổng quan",
     "document-types": "Quản lý loại tài liệu",
     documents: "Quản lý tài liệu kỹ thuật",
+    "wmd-groups": "Quản lý nhóm phân loại VKHDHL",
   };
 
   return (
@@ -24,6 +26,8 @@ function App() {
         <DocumentTypesPage />
       ) : page === "documents" ? (
         <DocumentsPage />
+      ) : page === "wmd-groups" ? (
+        <WMDGroupsPage />
       ) : (
         <section className="content-card">
           <h2>{titles[page]}</h2>

@@ -440,3 +440,18 @@ button { font: inherit; cursor: pointer; }
     flex-direction: column;
   }
 }
+/* UC1 - Ô tìm kiếm nhóm VKHDHL */
+.wmd-search {
+  width: 100%;
+  max-width: 420px;
+  padding: 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font: inherit;
+}
+
+/* Tránh checkbox bị kéo rộng bởi CSS form */
+.entry-form input[type="checkbox"] {
+  width: auto;
+  margin-right: 8px;
+}
