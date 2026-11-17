@@ -104,12 +104,10 @@ export default function WMDGroupsPage() {
         (item.description ?? "").toLowerCase().includes(keyword)
       );
     })
-    .sort((a, b) => a.sort_order - b.sort_order || a.id - b.id);
+    .sort((a, b) =>  a.id - b.id);
 
-  // ==========================================
   // 5. MỞ POPUP THÊM MỚI
-  // ==========================================
-
+ 
   function openCreate() {
     setEditingId(null);
     setCode("");
@@ -283,7 +281,7 @@ export default function WMDGroupsPage() {
             <table className="document-types-table">
               <thead>
                 <tr>
-                  <th>ID</th>
+                  <th>STT</th>
                   <th>Mã nhóm</th>
                   <th>Tên nhóm</th>
                   <th>Mô tả</th>
@@ -294,9 +292,9 @@ export default function WMDGroupsPage() {
               </thead>
 
               <tbody>
-                {filteredGroups.map((item) => (
+                {filteredGroups.map((item, index) => (
                   <tr key={item.id}>
-                    <td>{item.id}</td>
+                    <td>{index + 1}</td>
                     <td>{item.code}</td>
                     <td>{item.name}</td>
                     <td>{item.description || "—"}</td>

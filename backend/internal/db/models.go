@@ -57,3 +57,17 @@ type WmdGroup struct {
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
 	DeletedAt   pgtype.Timestamptz `json:"deleted_at"`
 }
+
+type WmdType struct {
+	ID              int64              `json:"id"`
+	GroupID         int64              `json:"group_id"`
+	Code            string             `json:"code"`
+	Name            string             `json:"name"`
+	OtherNames      pgtype.Text        `json:"other_names"`
+	Info            pgtype.Text        `json:"info"`
+	Characteristics pgtype.Text        `json:"characteristics"`
+	IsActive        bool               `json:"is_active"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt       pgtype.Timestamptz `json:"deleted_at"`
+}
