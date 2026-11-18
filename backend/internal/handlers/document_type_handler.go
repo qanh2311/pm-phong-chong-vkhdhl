@@ -3,7 +3,6 @@ package handlers
 import (
 	"encoding/json"
 	"errors"
-	"io"
 	"log"
 	"net/http"
 	"strconv"
@@ -48,7 +47,7 @@ func (h *DocumentTypeHandler) List(
 		log.Printf("ListDocumentTypes: %v", err)
 		http.Error(
 			w,
-			"Lỗi khi lấy danh sách",
+			"Có lỗi hệ thống, vui lòng thử lại",
 			http.StatusInternalServerError,
 		)
 		return
@@ -68,22 +67,7 @@ func (h *DocumentTypeHandler) Create(
 ) {
 	var input models.CreateDocumentTypeRequest
 
-	// Giới hạn request body tối đa 1 MB.
-	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
-	defer r.Body.Close()
-
-	decoder := json.NewDecoder(r.Body)
-	decoder.DisallowUnknownFields()
-
-	if err := decoder.Decode(&input); err != nil {
-		http.Error(w, "JSON không hợp lệ", http.StatusBadRequest)
-		return
-	}
-
-	// Không chấp nhận nhiều JSON trong cùng request.
-	var extra any
-	if err := decoder.Decode(&extra); err != io.EOF {
-		http.Error(w, "JSON không hợp lệ", http.StatusBadRequest)
+	if !decodeJSONBody(w, r, &input, 1<<20) {
 		return
 	}
 
@@ -93,10 +77,14 @@ func (h *DocumentTypeHandler) Create(
 
 	nameLength := utf8.RuneCountInString(input.Name)
 
+	if input.Name == "" {
+		http.Error(w, "Tên loại tài liệu không được để trống", http.StatusBadRequest)
+		return
+	}
 	if nameLength < 2 || nameLength > 150 {
 		http.Error(
 			w,
-			"Tên phải có từ 2 đến 150 ký tự",
+			"Tên loại tài liệu phải có từ 2 đến 150 ký tự",
 			http.StatusBadRequest,
 		)
 		return
@@ -108,19 +96,24 @@ func (h *DocumentTypeHandler) Create(
 	if err != nil {
 		var pgErr *pgconn.PgError
 
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-			http.Error(
-				w,
-				"Tên loại tài liệu đã tồn tại",
-				http.StatusConflict,
-			)
-			return
+		if errors.As(err, &pgErr) {
+			switch pgErr.Code {
+			case "23505":
+				http.Error(w, "Tên loại tài liệu đã tồn tại", http.StatusConflict)
+				return
+			case "23514":
+				http.Error(w, "Tên loại tài liệu phải có ít nhất 2 ký tự", http.StatusBadRequest)
+				return
+			case "22001":
+				http.Error(w, "Tên loại tài liệu không được vượt quá 150 ký tự", http.StatusBadRequest)
+				return
+			}
 		}
 
 		log.Printf("CreateDocumentType: %v", err)
 		http.Error(
 			w,
-			"Lỗi khi thêm loại tài liệu",
+			"Có lỗi hệ thống, vui lòng thử lại",
 			http.StatusInternalServerError,
 		)
 		return
@@ -151,20 +144,7 @@ func (h *DocumentTypeHandler) Update(
 	// 2. Nhận JSON.
 	var input models.CreateDocumentTypeRequest
 
-	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
-	defer r.Body.Close()
-
-	decoder := json.NewDecoder(r.Body)
-	decoder.DisallowUnknownFields()
-
-	if err := decoder.Decode(&input); err != nil {
-		http.Error(w, "JSON không hợp lệ", http.StatusBadRequest)
-		return
-	}
-
-	var extra any
-	if err := decoder.Decode(&extra); err != io.EOF {
-		http.Error(w, "JSON không hợp lệ", http.StatusBadRequest)
+	if !decodeJSONBody(w, r, &input, 1<<20) {
 		return
 	}
 
@@ -174,10 +154,14 @@ func (h *DocumentTypeHandler) Update(
 
 	length := utf8.RuneCountInString(input.Name)
 
+	if input.Name == "" {
+		http.Error(w, "Tên loại tài liệu không được để trống", http.StatusBadRequest)
+		return
+	}
 	if length < 2 || length > 150 {
 		http.Error(
 			w,
-			"Tên phải từ 2 đến 150 ký tự",
+			"Tên loại tài liệu phải có từ 2 đến 150 ký tự",
 			http.StatusBadRequest,
 		)
 		return
@@ -194,13 +178,22 @@ func (h *DocumentTypeHandler) Update(
 
 		var pgErr *pgconn.PgError
 
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-			http.Error(w, "Tên loại tài liệu đã tồn tại", http.StatusConflict)
-			return
+		if errors.As(err, &pgErr) {
+			switch pgErr.Code {
+			case "23505":
+				http.Error(w, "Tên loại tài liệu đã tồn tại", http.StatusConflict)
+				return
+			case "23514":
+				http.Error(w, "Tên loại tài liệu phải có ít nhất 2 ký tự", http.StatusBadRequest)
+				return
+			case "22001":
+				http.Error(w, "Tên loại tài liệu không được vượt quá 150 ký tự", http.StatusBadRequest)
+				return
+			}
 		}
 
 		log.Printf("UpdateDocumentType: %v", err)
-		http.Error(w, "Không thể cập nhật", http.StatusInternalServerError)
+		http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
 		return
 	}
 
@@ -245,7 +238,7 @@ func (h *DocumentTypeHandler) Delete(
 
 	if err != nil {
 		log.Printf("DeleteDocumentType: %v", err)
-		http.Error(w, "Không thể xóa loại tài liệu", http.StatusInternalServerError)
+		http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
 		return
 	}
 

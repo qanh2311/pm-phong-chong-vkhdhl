@@ -16,11 +16,13 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"example.com/pm-phong-chong-vkhdhl/backend/internal/repositories"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 const maxFileSize = 10 << 20 // 10 MB
@@ -61,7 +63,8 @@ func (h *DocumentFileHandler) List(
 
 	exists, err := h.repo.DocumentExists(r.Context(), id)
 	if err != nil {
-		http.Error(w, "Lỗi database", http.StatusInternalServerError)
+		log.Printf("Check document for files: %v", err)
+		http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
 		return
 	}
 	if !exists {
@@ -72,7 +75,7 @@ func (h *DocumentFileHandler) List(
 	files, err := h.repo.List(r.Context(), id)
 	if err != nil {
 		log.Printf("ListDocumentFiles: %v", err)
-		http.Error(w, "Không thể tải file", http.StatusInternalServerError)
+		http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
 		return
 	}
 
@@ -93,7 +96,8 @@ func (h *DocumentFileHandler) Upload(
 
 	exists, err := h.repo.DocumentExists(r.Context(), documentID)
 	if err != nil {
-		http.Error(w, "Lỗi database", http.StatusInternalServerError)
+		log.Printf("Check document for upload: %v", err)
+		http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
 		return
 	}
 	if !exists {
@@ -104,6 +108,10 @@ func (h *DocumentFileHandler) Upload(
 	// Giới hạn tổng kích thước request.
 	r.Body = http.MaxBytesReader(w, r.Body, 11<<20)
 	defer r.Body.Close()
+	if r.ContentLength > 11<<20 {
+		http.Error(w, "Dung lượng tải lên vượt giới hạn 10 MB", http.StatusRequestEntityTooLarge)
+		return
+	}
 
 	reader, err := r.MultipartReader()
 	if err != nil {
@@ -113,6 +121,10 @@ func (h *DocumentFileHandler) Upload(
 
 	part, err := reader.NextPart()
 	if err != nil {
+		if isRequestTooLarge(err) {
+			http.Error(w, "Dung lượng tải lên vượt giới hạn 10 MB", http.StatusRequestEntityTooLarge)
+			return
+		}
 		http.Error(w, "Chưa có file", http.StatusBadRequest)
 		return
 	}
@@ -125,8 +137,9 @@ func (h *DocumentFileHandler) Upload(
 
 	// Chỉ lấy tên file, loại bỏ đường dẫn từ client.
 	name := path.Base(strings.ReplaceAll(part.FileName(), "\\", "/"))
-	if name == "." || name == ".." ||
-		utf8.RuneCountInString(name) > 255 {
+	if name == "." || name == ".." || strings.TrimSpace(name) == "" ||
+		utf8.RuneCountInString(name) > 255 ||
+		strings.IndexFunc(name, unicode.IsControl) >= 0 {
 		http.Error(w, "Tên file không hợp lệ", http.StatusBadRequest)
 		return
 	}
@@ -136,6 +149,11 @@ func (h *DocumentFileHandler) Upload(
 	// Đọc tối đa 10 MB + 1 byte để phát hiện quá giới hạn.
 	data, err := io.ReadAll(io.LimitReader(part, maxFileSize+1))
 	if err != nil {
+		if isRequestTooLarge(err) {
+			http.Error(w, "Dung lượng tải lên vượt giới hạn 10 MB", http.StatusRequestEntityTooLarge)
+			return
+		}
+		log.Printf("Read uploaded document file: %v", err)
 		http.Error(w, "Không thể đọc file", http.StatusBadRequest)
 		return
 	}
@@ -145,19 +163,13 @@ func (h *DocumentFileHandler) Upload(
 		return
 	}
 	if len(data) > maxFileSize {
-		http.Error(w, "File vượt quá 10 MB", http.StatusRequestEntityTooLarge)
+		http.Error(w, "Dung lượng tải lên vượt giới hạn 10 MB", http.StatusRequestEntityTooLarge)
 		return
 	}
 
 	// Kiểm tra nội dung file, không chỉ dựa vào phần mở rộng.
 
 	detected := http.DetectContentType(data)
-	log.Printf(
-		"UPLOAD DEBUG: ext=%q, detected=%q, size=%d",
-		ext,
-		detected,
-		len(data),
-	)
 	valid := false
 
 	switch ext {
@@ -217,14 +229,16 @@ func (h *DocumentFileHandler) Upload(
 
 	// Tạo thư mục lưu trữ khi upload lần đầu.
 	if err := os.MkdirAll(h.storageDir, 0700); err != nil {
-		http.Error(w, "Không thể tạo thư mục lưu file", http.StatusInternalServerError)
+		log.Printf("Create upload directory: %v", err)
+		http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
 		return
 	}
 
 	// Đặt tên ngẫu nhiên để tránh trùng hoặc ghi đè file.
 	var token [16]byte
 	if _, err := rand.Read(token[:]); err != nil {
-		http.Error(w, "Không thể tạo tên file", http.StatusInternalServerError)
+		log.Printf("Generate stored filename: %v", err)
+		http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
 		return
 	}
 
@@ -237,7 +251,8 @@ func (h *DocumentFileHandler) Upload(
 		0600,
 	)
 	if err != nil {
-		http.Error(w, "Không thể lưu file", http.StatusInternalServerError)
+		log.Printf("Create uploaded file: %v", err)
+		http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
 		return
 	}
 
@@ -245,7 +260,13 @@ func (h *DocumentFileHandler) Upload(
 	closeErr := f.Close()
 	if writeErr != nil || closeErr != nil {
 		_ = os.Remove(destination)
-		http.Error(w, "Lỗi ghi file", http.StatusInternalServerError)
+		if writeErr != nil {
+			log.Printf("Write uploaded file: %v", writeErr)
+		}
+		if closeErr != nil {
+			log.Printf("Close uploaded file: %v", closeErr)
+		}
+		http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
 		return
 	}
 
@@ -260,8 +281,26 @@ func (h *DocumentFileHandler) Upload(
 	)
 	if err != nil {
 		_ = os.Remove(destination)
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) {
+			switch pgErr.Code {
+			case "23503":
+				http.Error(w, "Tài liệu không tồn tại", http.StatusNotFound)
+				return
+			case "23514":
+				http.Error(w, "Dung lượng file phải lớn hơn 0", http.StatusBadRequest)
+				return
+			case "22001":
+				message := "Thông tin file vượt quá giới hạn lưu trữ"
+				if pgErr.ColumnName == "original_name" {
+					message = "Tên file không được vượt quá 255 ký tự"
+				}
+				http.Error(w, message, http.StatusBadRequest)
+				return
+			}
+		}
 		log.Printf("CreateDocumentFile: %v", err)
-		http.Error(w, "Không thể lưu thông tin file", http.StatusInternalServerError)
+		http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
 		return
 	}
 
@@ -289,7 +328,8 @@ func (h *DocumentFileHandler) ServeFile(
 		return
 	}
 	if err != nil {
-		http.Error(w, "Lỗi database", http.StatusInternalServerError)
+		log.Printf("Get document file: %v", err)
+		http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
 		return
 	}
 
@@ -298,21 +338,27 @@ func (h *DocumentFileHandler) ServeFile(
 		stored.StoragePath == "." ||
 		stored.StoragePath == ".." ||
 		strings.ContainsAny(stored.StoragePath, "/\\") {
-		http.Error(w, "Đường dẫn file không hợp lệ", http.StatusInternalServerError)
+		http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
 		return
 	}
 
 	filePath := filepath.Join(h.storageDir, stored.StoragePath)
 	file, err := os.Open(filePath)
 	if err != nil {
-		http.Error(w, "Không tìm thấy file trên ổ đĩa", http.StatusNotFound)
+		if errors.Is(err, os.ErrNotExist) {
+			http.Error(w, "Không tìm thấy file trên máy chủ", http.StatusNotFound)
+			return
+		}
+		log.Printf("Open document file: %v", err)
+		http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
 		return
 	}
 	defer file.Close()
 
 	info, err := file.Stat()
 	if err != nil {
-		http.Error(w, "Không thể đọc file", http.StatusInternalServerError)
+		log.Printf("Stat document file: %v", err)
+		http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
 		return
 	}
 
@@ -353,7 +399,8 @@ func (h *DocumentFileHandler) Delete(
 		return
 	}
 	if err != nil {
-		http.Error(w, "Lỗi database", http.StatusInternalServerError)
+		log.Printf("Get file for deletion: %v", err)
+		http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
 		return
 	}
 
@@ -361,7 +408,7 @@ func (h *DocumentFileHandler) Delete(
 	name := stored.StoragePath
 	if name == "" || name == "." || name == ".." ||
 		strings.ContainsAny(name, "/\\") {
-		http.Error(w, "Đường dẫn không hợp lệ", http.StatusInternalServerError)
+		http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
 		return
 	}
 
@@ -371,14 +418,14 @@ func (h *DocumentFileHandler) Delete(
 	err = os.Remove(filePath)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		log.Printf("Delete physical file: %v", err)
-		http.Error(w, "Không thể xóa file", http.StatusInternalServerError)
+		http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
 		return
 	}
 
 	// 4. Xóa bản ghi database.
 	if err := h.repo.Delete(r.Context(), id); err != nil {
 		log.Printf("Delete file metadata: %v", err)
-		http.Error(w, "Không thể xóa thông tin file", http.StatusInternalServerError)
+		http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
 		return
 	}
 

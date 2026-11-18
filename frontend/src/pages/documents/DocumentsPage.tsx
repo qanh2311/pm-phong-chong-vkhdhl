@@ -32,9 +32,6 @@ type ExistingDocumentFile = {
 
 type FormMode = "create" | "edit";
 
-const ALLOWED_EXTENSIONS = [".pdf", ".docx", ".xlsx", ".png", ".jpg", ".jpeg"];
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB/file
-
 export default function DocumentsPage() {
   // ==========================================
   // 2. STATE: DANH SÁCH, THÔNG BÁO, ĐIỀU HƯỚNG
@@ -106,8 +103,21 @@ export default function DocumentsPage() {
           fetch("/api/document-types", { signal: controller.signal }),
         ]);
 
-        if (!documentsResponse.ok || !typesResponse.ok) {
-          throw new Error("Không thể tải danh sách tài liệu.");
+        if (!documentsResponse.ok) {
+          const message =
+            documentsResponse.headers.get("content-type")?.split(";")[0].trim() ===
+            "text/plain"
+              ? (await documentsResponse.text()).trim()
+              : "";
+          throw new Error(message || "Không thể tải danh sách tài liệu.");
+        }
+        if (!typesResponse.ok) {
+          const message =
+            typesResponse.headers.get("content-type")?.split(";")[0].trim() ===
+            "text/plain"
+              ? (await typesResponse.text()).trim()
+              : "";
+          throw new Error(message || "Không thể tải danh sách loại tài liệu.");
         }
 
         const [documentData, typeData]: [unknown, unknown] = await Promise.all([
@@ -158,7 +168,12 @@ export default function DocumentsPage() {
         });
 
         if (!response.ok) {
-          throw new Error("Không thể lấy danh sách file đã đính kèm.");
+          const message =
+            response.headers.get("content-type")?.split(";")[0].trim() ===
+            "text/plain"
+              ? (await response.text()).trim()
+              : "";
+          throw new Error(message || "Không thể lấy danh sách file đã đính kèm.");
         }
 
         const data: unknown = await response.json();
@@ -262,7 +277,11 @@ export default function DocumentsPage() {
       });
 
       if (!response.ok) {
-        const detail = (await response.text()).trim();
+        const detail =
+          response.headers.get("content-type")?.split(";")[0].trim() ===
+          "text/plain"
+            ? (await response.text()).trim()
+            : "";
         throw new Error(detail || "Không thể xóa file đính kèm.");
       }
 
@@ -310,34 +329,6 @@ export default function DocumentsPage() {
     const cleanDescription = description.trim();
     const selectedTypeId = Number(typeId);
 
-    // Kiểm tra thông tin hồ sơ trước khi gửi.
-    if (!types.some((item) => item.id === selectedTypeId)) {
-      setFormError("Vui lòng chọn loại tài liệu hợp lệ.");
-      return;
-    }
-    if (
-      Array.from(cleanTitle).length < 2 ||
-      Array.from(cleanTitle).length > 255
-    ) {
-      setFormError("Tiêu đề phải có từ 2 đến 255 ký tự.");
-      return;
-    }
-
-    // Kiểm tra từng file. Backend vẫn phải tự kiểm tra lại.
-    for (const file of filesToUpload) {
-      const extension = file.name
-        .slice(file.name.lastIndexOf("."))
-        .toLowerCase();
-      if (
-        !ALLOWED_EXTENSIONS.includes(extension) ||
-        file.size === 0 ||
-        file.size > MAX_FILE_SIZE
-      ) {
-        setFormError(`File "${file.name}" không hợp lệ hoặc vượt quá 10 MB.`);
-        return;
-      }
-    }
-
     setSaving(true);
 
     try {
@@ -361,9 +352,12 @@ export default function DocumentsPage() {
         );
 
         if (!response.ok) {
-          throw new Error(
-            (await response.text()).trim() || "Lưu tài liệu thất bại.",
-          );
+          const message =
+            response.headers.get("content-type")?.split(";")[0].trim() ===
+            "text/plain"
+              ? (await response.text()).trim()
+              : "";
+          throw new Error(message || "Lưu tài liệu thất bại.");
         }
 
         const saved: Document = await response.json();
@@ -408,8 +402,12 @@ export default function DocumentsPage() {
         }
 
         if (!uploadResponse.ok) {
-          const message = (await uploadResponse.text()).trim();
-          throw new Error(`Upload "${file.name}" thất bại: ${message}`);
+          const message =
+            uploadResponse.headers.get("content-type")?.split(";")[0].trim() ===
+            "text/plain"
+              ? (await uploadResponse.text()).trim()
+              : "";
+          throw new Error(message || `Upload "${file.name}" thất bại.`);
         }
 
         setFilesToUpload((current) => current.filter((item) => item !== file));
@@ -460,7 +458,11 @@ export default function DocumentsPage() {
 
       // 4. Nếu còn file đính kèm, Backend trả về lỗi.
       if (!response.ok) {
-        const message = (await response.text()).trim();
+        const message =
+          response.headers.get("content-type")?.split(";")[0].trim() ===
+          "text/plain"
+            ? (await response.text()).trim()
+            : "";
 
         throw new Error(message || "Không thể xóa tài liệu");
       }
@@ -498,7 +500,6 @@ export default function DocumentsPage() {
         <select
           id="document-type"
           value={typeId}
-          required
           disabled={saving || metadataSaved}
           onChange={(event) => setTypeId(event.target.value)}
         >
@@ -514,8 +515,6 @@ export default function DocumentsPage() {
         <input
           id="document-title"
           value={title}
-          maxLength={255}
-          required
           disabled={saving || metadataSaved}
           onChange={(event) => setTitle(event.target.value)}
         />
@@ -742,7 +741,6 @@ export default function DocumentsPage() {
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
             placeholder="Nhập tiêu đề hoặc mô tả..."
-            maxLength={255}
           />
         </label>
         <label className="filter-field" htmlFor="document-type-filter">

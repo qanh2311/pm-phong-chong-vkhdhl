@@ -66,7 +66,7 @@ func (h *DocumentHandler) List(
 
 		http.Error(
 			w,
-			"Không thể lấy danh sách tài liệu",
+			"Có lỗi hệ thống, vui lòng thử lại",
 			http.StatusInternalServerError,
 		)
 		return
@@ -89,32 +89,7 @@ func (h *DocumentHandler) Create(
 ) {
 	var input models.CreateDocumentRequest
 
-	// Giới hạn kích thước JSON tối đa 1 MB.
-	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
-	defer r.Body.Close()
-
-	decoder := json.NewDecoder(r.Body)
-	decoder.DisallowUnknownFields()
-
-	// Đọc dữ liệu từ React.
-	if err := decoder.Decode(&input); err != nil {
-		http.Error(
-			w,
-			"JSON không hợp lệ",
-			http.StatusBadRequest,
-		)
-		return
-	}
-
-	// Không chấp nhận nhiều JSON trong request.
-	var extra any
-
-	if err := decoder.Decode(&extra); err != io.EOF {
-		http.Error(
-			w,
-			"JSON không hợp lệ",
-			http.StatusBadRequest,
-		)
+	if !decodeJSONBody(w, r, &input, 1<<20) {
 		return
 	}
 
@@ -133,10 +108,15 @@ func (h *DocumentHandler) Create(
 	}
 
 	// Kiểm tra tiêu đề.
-	if utf8.RuneCountInString(input.Title) < 2 {
+	titleLength := utf8.RuneCountInString(input.Title)
+	if input.Title == "" {
+		http.Error(w, "Tiêu đề tài liệu không được để trống", http.StatusBadRequest)
+		return
+	}
+	if titleLength < 2 || titleLength > 255 {
 		http.Error(
 			w,
-			"Tiêu đề phải có ít nhất 2 ký tự",
+			"Tiêu đề phải có từ 2 đến 255 ký tự",
 			http.StatusBadRequest,
 		)
 		return
@@ -158,22 +138,22 @@ func (h *DocumentHandler) Create(
 			return
 		}
 
-		// Dữ liệu vi phạm CHECK hoặc vượt giới hạn cột.
-		if errors.As(err, &pgErr) &&
-			(pgErr.Code == "23514" || pgErr.Code == "22001") {
-			http.Error(
-				w,
-				"Dữ liệu tài liệu không hợp lệ",
-				http.StatusBadRequest,
-			)
-			return
+		if errors.As(err, &pgErr) {
+			switch pgErr.Code {
+			case "23514":
+				http.Error(w, "Tiêu đề tài liệu phải có ít nhất 2 ký tự", http.StatusBadRequest)
+				return
+			case "22001":
+				http.Error(w, "Tiêu đề tài liệu không được vượt quá 255 ký tự", http.StatusBadRequest)
+				return
+			}
 		}
 
 		log.Printf("CreateDocument: %v", err)
 
 		http.Error(
 			w,
-			"Lỗi khi tạo tài liệu",
+			"Có lỗi hệ thống, vui lòng thử lại",
 			http.StatusInternalServerError,
 		)
 		return
@@ -208,22 +188,7 @@ func (h *DocumentHandler) Update(
 	// 2. Đọc JSON từ React.
 	var input models.CreateDocumentRequest
 
-	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
-	defer r.Body.Close()
-
-	decoder := json.NewDecoder(r.Body)
-	decoder.DisallowUnknownFields()
-
-	if err := decoder.Decode(&input); err != nil {
-		http.Error(w, "JSON không hợp lệ", http.StatusBadRequest)
-		return
-	}
-
-	// Không cho phép gửi nhiều JSON.
-	var extra any
-
-	if err := decoder.Decode(&extra); err != io.EOF {
-		http.Error(w, "JSON không hợp lệ", http.StatusBadRequest)
+	if !decodeJSONBody(w, r, &input, 1<<20) {
 		return
 	}
 
@@ -234,6 +199,10 @@ func (h *DocumentHandler) Update(
 	// Kiểm tra tiêu đề.
 	titleLength := utf8.RuneCountInString(input.Title)
 
+	if input.Title == "" {
+		http.Error(w, "Tiêu đề tài liệu không được để trống", http.StatusBadRequest)
+		return
+	}
 	if titleLength < 2 || titleLength > 255 {
 		http.Error(
 			w,
@@ -268,11 +237,15 @@ func (h *DocumentHandler) Update(
 	if errors.As(err, &pgErr) {
 		switch pgErr.Code {
 		case "23503":
-			http.Error(w, "Loại tài liệu không tồn tại", http.StatusBadRequest)
+			http.Error(w, "Không tìm thấy loại tài liệu được chọn", http.StatusBadRequest)
 			return
 
-		case "23514", "22001":
-			http.Error(w, "Dữ liệu không hợp lệ", http.StatusBadRequest)
+		case "23514":
+			http.Error(w, "Tiêu đề tài liệu phải có ít nhất 2 ký tự", http.StatusBadRequest)
+			return
+
+		case "22001":
+			http.Error(w, "Tiêu đề tài liệu không được vượt quá 255 ký tự", http.StatusBadRequest)
 			return
 		}
 	}
@@ -280,7 +253,7 @@ func (h *DocumentHandler) Update(
 	// Lỗi khác.
 	if err != nil {
 		log.Printf("UpdateDocument: %v", err)
-		http.Error(w, "Không thể cập nhật tài liệu", http.StatusInternalServerError)
+		http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
 		return
 	}
 
@@ -325,10 +298,71 @@ func (h *DocumentHandler) Delete(
 
 	if err != nil {
 		log.Printf("DeleteDocument: %v", err)
-		http.Error(w, "Không thể xóa tài liệu", http.StatusInternalServerError)
+		http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
 		return
 	}
 
 	// 4. Xóa thành công.
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func decodeJSONBody(
+	w http.ResponseWriter,
+	r *http.Request,
+	destination any,
+	maxBytes int64,
+) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
+	defer r.Body.Close()
+
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+
+	if err := decoder.Decode(destination); err != nil {
+		writeJSONDecodeError(w, err)
+		return false
+	}
+
+	var extra any
+	if err := decoder.Decode(&extra); err != io.EOF {
+		writeJSONDecodeError(w, err)
+		return false
+	}
+
+	return true
+}
+
+func writeJSONDecodeError(w http.ResponseWriter, err error) {
+	var maxBytesError *http.MaxBytesError
+	if errors.As(err, &maxBytesError) {
+		http.Error(w, "Dung lượng request vượt giới hạn 1 MB", http.StatusRequestEntityTooLarge)
+		return
+	}
+
+	var typeError *json.UnmarshalTypeError
+	if errors.As(err, &typeError) {
+		if typeError.Field == "" {
+			http.Error(w, "Cấu trúc dữ liệu JSON không hợp lệ", http.StatusBadRequest)
+			return
+		}
+		http.Error(w, "Kiểu dữ liệu của trường "+typeError.Field+" không hợp lệ", http.StatusBadRequest)
+		return
+	}
+
+	if err == nil {
+		http.Error(w, "Request chỉ được chứa một đối tượng JSON", http.StatusBadRequest)
+		return
+	}
+
+	if strings.HasPrefix(err.Error(), "json: unknown field ") {
+		http.Error(w, "Request chứa trường không được hỗ trợ", http.StatusBadRequest)
+		return
+	}
+
+	http.Error(w, "JSON không hợp lệ", http.StatusBadRequest)
+}
+
+func isRequestTooLarge(err error) bool {
+	var maxBytesError *http.MaxBytesError
+	return errors.As(err, &maxBytesError)
 }

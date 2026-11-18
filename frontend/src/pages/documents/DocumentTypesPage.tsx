@@ -41,7 +41,14 @@ export default function DocumentTypesPage() {
             signal: controller.signal,
           },
         );
-        if (!response.ok) throw new Error("Không thể tải loại tài liệu");
+        if (!response.ok) {
+          const message =
+            response.headers.get("content-type")?.split(";")[0].trim() ===
+            "text/plain"
+              ? (await response.text()).trim()
+              : "";
+          throw new Error(message || "Không thể tải loại tài liệu");
+        }
         const data: unknown = await response.json();
         if (!Array.isArray(data)) throw new Error("Dữ liệu API không hợp lệ");
         if (!controller.signal.aborted) setItems(data as DocumentType[]);
@@ -84,12 +91,6 @@ export default function DocumentTypesPage() {
     setFormError("");
     setNotice("");
     const cleanName = name.trim();
-    const count = Array.from(cleanName).length;
-    if (count < 2 || count > 150) {
-      setFormError("Tên loại tài liệu phải có từ 2 đến 150 ký tự");
-      return;
-    }
-
     setSaving(true);
     try {
       const editing = editingId !== null;
@@ -105,7 +106,11 @@ export default function DocumentTypesPage() {
         }),
       });
       if (!response.ok) {
-        const detail = (await response.text()).trim();
+        const detail =
+          response.headers.get("content-type")?.split(";")[0].trim() ===
+          "text/plain"
+            ? (await response.text()).trim()
+            : "";
         throw new Error(detail || "Không thể lưu loại tài liệu");
       }
       setFormOpen(false);
@@ -141,7 +146,12 @@ async function deleteType(item: DocumentType) {
 
     // 3. Hiển thị lỗi nếu đang được sử dụng.
     if (!response.ok) {
-      throw new Error((await response.text()).trim() || "Xóa thất bại");
+      const message =
+        response.headers.get("content-type")?.split(";")[0].trim() ===
+        "text/plain"
+          ? (await response.text()).trim()
+          : "";
+      throw new Error(message || "Xóa thất bại");
     }
 
     // 4. Tải lại danh sách.
@@ -194,8 +204,6 @@ async function deleteType(item: DocumentType) {
               id="type-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              required
-              maxLength={150}
               disabled={saving}
             />
 
@@ -242,7 +250,6 @@ async function deleteType(item: DocumentType) {
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
             placeholder="Nhập tên hoặc mô tả..."
-            maxLength={255}
           />
         </label>
         <button

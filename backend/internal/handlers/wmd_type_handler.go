@@ -3,7 +3,6 @@ package handlers
 import (
 	"encoding/json"
 	"errors"
-	"io"
 	"log"
 	"net/http"
 	"regexp"
@@ -61,7 +60,7 @@ func (h *WMDTypeHandler) List(
 
 		http.Error(
 			w,
-			"Không thể lấy danh sách loại VKHDHL",
+			"Có lỗi hệ thống, vui lòng thử lại",
 			http.StatusInternalServerError,
 		)
 		return
@@ -91,33 +90,7 @@ func (h *WMDTypeHandler) Create(
 
 	var input models.CreateWMDTypeRequest
 
-	// Giới hạn request body tối đa 1 MB.
-	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
-	defer r.Body.Close()
-
-	decoder := json.NewDecoder(r.Body)
-
-	// Không cho phép các trường JSON không khai báo.
-	decoder.DisallowUnknownFields()
-
-	if err := decoder.Decode(&input); err != nil {
-		http.Error(
-			w,
-			"JSON không hợp lệ",
-			http.StatusBadRequest,
-		)
-		return
-	}
-
-	// Không chấp nhận nhiều đối tượng JSON.
-	var extra any
-
-	if err := decoder.Decode(&extra); err != io.EOF {
-		http.Error(
-			w,
-			"JSON không hợp lệ",
-			http.StatusBadRequest,
-		)
+	if !decodeJSONBody(w, r, &input, 1<<20) {
 		return
 	}
 
@@ -150,10 +123,14 @@ func (h *WMDTypeHandler) Create(
 
 	validCode := regexp.MustCompile(`^[A-Z0-9_]{2,50}$`)
 
+	if input.Code == "" {
+		http.Error(w, "Mã loại không được để trống", http.StatusBadRequest)
+		return
+	}
 	if !validCode.MatchString(input.Code) {
 		http.Error(
 			w,
-			"Mã loại phải có 2-50 ký tự A-Z, 0-9 hoặc _",
+			"Mã loại phải có từ 2 đến 50 ký tự A-Z, 0-9 hoặc _",
 			http.StatusBadRequest,
 		)
 		return
@@ -165,6 +142,10 @@ func (h *WMDTypeHandler) Create(
 
 	nameLength := utf8.RuneCountInString(input.Name)
 
+	if input.Name == "" {
+		http.Error(w, "Tên loại không được để trống", http.StatusBadRequest)
+		return
+	}
 	if nameLength < 2 || nameLength > 255 {
 		http.Error(
 			w,
@@ -249,16 +230,15 @@ func (h *WMDTypeHandler) Create(
 			case "23503":
 				http.Error(
 					w,
-					"Nhóm phân loại không tồn tại",
+					"Không tìm thấy nhóm phân loại được chọn",
 					http.StatusBadRequest,
 				)
 				return
 
-			// Vi phạm CHECK hoặc vượt giới hạn cột.
 			case "23514", "22001":
 				http.Error(
 					w,
-					"Dữ liệu loại VKHDHL không hợp lệ",
+					wmdTypeConstraintMessage(pgErr),
 					http.StatusBadRequest,
 				)
 				return
@@ -269,7 +249,7 @@ func (h *WMDTypeHandler) Create(
 
 		http.Error(
 			w,
-			"Không thể thêm loại VKHDHL",
+			"Có lỗi hệ thống, vui lòng thử lại",
 			http.StatusInternalServerError,
 		)
 		return
@@ -322,30 +302,7 @@ func (h *WMDTypeHandler) Update(
 
 	var input models.CreateWMDTypeRequest
 
-	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
-	defer r.Body.Close()
-
-	decoder := json.NewDecoder(r.Body)
-	decoder.DisallowUnknownFields()
-
-	if err := decoder.Decode(&input); err != nil {
-		http.Error(
-			w,
-			"JSON không hợp lệ",
-			http.StatusBadRequest,
-		)
-		return
-	}
-
-	// Không cho phép nhiều JSON.
-	var extra any
-
-	if err := decoder.Decode(&extra); err != io.EOF {
-		http.Error(
-			w,
-			"JSON không hợp lệ",
-			http.StatusBadRequest,
-		)
+	if !decodeJSONBody(w, r, &input, 1<<20) {
 		return
 	}
 
@@ -376,10 +333,14 @@ func (h *WMDTypeHandler) Update(
 	// Kiểm tra mã loại.
 	validCode := regexp.MustCompile(`^[A-Z0-9_]{2,50}$`)
 
+	if input.Code == "" {
+		http.Error(w, "Mã loại không được để trống", http.StatusBadRequest)
+		return
+	}
 	if !validCode.MatchString(input.Code) {
 		http.Error(
 			w,
-			"Mã loại phải có 2-50 ký tự A-Z, 0-9 hoặc _",
+			"Mã loại phải có từ 2 đến 50 ký tự A-Z, 0-9 hoặc _",
 			http.StatusBadRequest,
 		)
 		return
@@ -388,6 +349,10 @@ func (h *WMDTypeHandler) Update(
 	// Kiểm tra tên loại.
 	nameLength := utf8.RuneCountInString(input.Name)
 
+	if input.Name == "" {
+		http.Error(w, "Tên loại không được để trống", http.StatusBadRequest)
+		return
+	}
 	if nameLength < 2 || nameLength > 255 {
 		http.Error(
 			w,
@@ -481,16 +446,15 @@ func (h *WMDTypeHandler) Update(
 			case "23503":
 				http.Error(
 					w,
-					"Nhóm phân loại không tồn tại",
+					"Không tìm thấy nhóm phân loại được chọn",
 					http.StatusBadRequest,
 				)
 				return
 
-			// Dữ liệu vi phạm ràng buộc.
 			case "23514", "22001":
 				http.Error(
 					w,
-					"Dữ liệu loại VKHDHL không hợp lệ",
+					wmdTypeConstraintMessage(pgErr),
 					http.StatusBadRequest,
 				)
 				return
@@ -501,7 +465,7 @@ func (h *WMDTypeHandler) Update(
 
 		http.Error(
 			w,
-			"Không thể cập nhật loại VKHDHL",
+			"Có lỗi hệ thống, vui lòng thử lại",
 			http.StatusInternalServerError,
 		)
 		return
@@ -516,4 +480,27 @@ func (h *WMDTypeHandler) Update(
 	if err := json.NewEncoder(w).Encode(updated); err != nil {
 		log.Printf("Encode updated WMD type: %v", err)
 	}
+}
+
+func wmdTypeConstraintMessage(pgErr *pgconn.PgError) string {
+	switch pgErr.Code {
+	case "23514":
+		switch pgErr.ConstraintName {
+		case "chk_wmd_type_code":
+			return "Mã loại phải có ít nhất 2 ký tự"
+		case "chk_wmd_type_name":
+			return "Tên loại phải có ít nhất 2 ký tự"
+		}
+	case "22001":
+		switch pgErr.ColumnName {
+		case "code":
+			return "Mã loại không được vượt quá 50 ký tự"
+		case "name":
+			return "Tên loại không được vượt quá 255 ký tự"
+		case "other_names":
+			return "Tên gọi khác không được vượt quá 500 ký tự"
+		}
+	}
+
+	return "Dữ liệu loại VKHDHL không đáp ứng giới hạn lưu trữ"
 }

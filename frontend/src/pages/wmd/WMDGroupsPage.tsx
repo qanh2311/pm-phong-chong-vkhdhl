@@ -62,7 +62,12 @@ export default function WMDGroupsPage() {
         });
 
         if (!response.ok) {
-          throw new Error("Không thể tải nhóm phân loại");
+          const message =
+            response.headers.get("content-type")?.split(";")[0].trim() ===
+            "text/plain"
+              ? (await response.text()).trim()
+              : "";
+          throw new Error(message || "Không thể tải nhóm phân loại");
         }
 
         const data: unknown = await response.json();
@@ -148,26 +153,6 @@ export default function WMDGroupsPage() {
     const cleanCode = code.trim().toUpperCase();
     const cleanName = name.trim();
 
-    // Kiểm tra mã nhóm.
-    if (!/^[A-Z0-9_]{2,50}$/.test(cleanCode)) {
-      setFormError("Mã nhóm phải có 2-50 ký tự A-Z, 0-9 hoặc _");
-      return;
-    }
-
-    // Kiểm tra tên nhóm.
-    const nameLength = Array.from(cleanName).length;
-
-    if (nameLength < 2 || nameLength > 255) {
-      setFormError("Tên nhóm phải có từ 2 đến 255 ký tự");
-      return;
-    }
-
-    // Kiểm tra thứ tự.
-    if (!Number.isInteger(sortOrder) || sortOrder < 0) {
-      setFormError("Thứ tự phải là số nguyên không âm");
-      return;
-    }
-
     const editing = editingId !== null;
 
     setSaving(true);
@@ -191,7 +176,11 @@ export default function WMDGroupsPage() {
       );
 
       if (!response.ok) {
-        const message = (await response.text()).trim();
+        const message =
+          response.headers.get("content-type")?.split(";")[0].trim() ===
+          "text/plain"
+            ? (await response.text()).trim()
+            : "";
         throw new Error(message || "Không thể lưu nhóm phân loại");
       }
 
@@ -340,8 +329,6 @@ export default function WMDGroupsPage() {
             <input
               id="wmd-code"
               value={code}
-              maxLength={50}
-              required
               disabled={saving}
               onChange={(event) => setCode(event.target.value)}
             />
@@ -350,8 +337,6 @@ export default function WMDGroupsPage() {
             <input
               id="wmd-name"
               value={name}
-              maxLength={255}
-              required
               disabled={saving}
               onChange={(event) => setName(event.target.value)}
             />
@@ -369,8 +354,6 @@ export default function WMDGroupsPage() {
             <input
               id="wmd-order"
               type="number"
-              min={0}
-              step={1}
               value={sortOrder}
               disabled={saving}
               onChange={(event) => setSortOrder(Number(event.target.value))}

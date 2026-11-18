@@ -63,8 +63,12 @@ func main() {
 	wmdGroupHandler := handlers.NewWMDGroupHandler(wmdGroupRepo)
 
 	// 4.5. Quản lý loại VKHDHL
-wmdTypeRepo := repositories.NewWMDTypeRepository(queries)
-wmdTypeHandler := handlers.NewWMDTypeHandler(wmdTypeRepo)
+	wmdTypeRepo := repositories.NewWMDTypeRepository(queries)
+	wmdTypeHandler := handlers.NewWMDTypeHandler(wmdTypeRepo)
+
+	// 4.6. UC5 - Quản lý nhóm hàng hóa lưỡng dụng
+	dualUseGroupRepo := repositories.NewDualUseGroupRepository(queries)
+	dualUseGroupHandler := handlers.NewDualUseGroupHandler(dualUseGroupRepo)
 	// =====================================
 	// 5. KHỞI TẠO HTTP ROUTER
 	// =====================================
@@ -197,28 +201,55 @@ wmdTypeHandler := handlers.NewWMDTypeHandler(wmdTypeRepo)
 		wmdGroupHandler.Update,
 	)
 
-// =====================================
-// API UC2 - QUẢN LÝ LOẠI VKHDHL
-// =====================================
 
-// GET: Lấy danh sách loại VKHDHL.
-mux.HandleFunc(
-	"GET /api/wmd-types",
-	wmdTypeHandler.List,
-)
+	// =====================================
+	// API UC2 - QUẢN LÝ LOẠI VKHDHL
+	// =====================================
 
-// POST: Thêm loại VKHDHL.
-mux.HandleFunc(
-	"POST /api/wmd-types",
-	wmdTypeHandler.Create,
-)
+	// GET: Lấy danh sách loại VKHDHL.
+	mux.HandleFunc(
+		"GET /api/wmd-types",
+		wmdTypeHandler.List,
+	)
 
-// PUT: Cập nhật thông tin loại VKHDHL
-mux.HandleFunc(
-    "PUT /api/wmd-types/{id}",
-    wmdTypeHandler.Update,
-)
-	
+	// POST: Thêm loại VKHDHL.
+	mux.HandleFunc(
+		"POST /api/wmd-types",
+		wmdTypeHandler.Create,
+	)
+
+	// PUT: Cập nhật thông tin loại VKHDHL
+	mux.HandleFunc(
+		"PUT /api/wmd-types/{id}",
+		wmdTypeHandler.Update,
+	)
+	// =====================================
+	// UC5 - QUẢN LÝ NHÓM HÀNG HÓA LƯỠNG DỤNG
+	// =====================================
+
+	// GET - Danh sách
+	mux.HandleFunc(
+		"GET /api/dual-use-groups",
+		dualUseGroupHandler.List,
+	)
+
+	// GET - Chi tiết
+	mux.HandleFunc(
+		"GET /api/dual-use-groups/{id}",
+		dualUseGroupHandler.Detail,
+	)
+
+	// POST - Thêm nhóm
+	mux.HandleFunc(
+		"POST /api/dual-use-groups",
+		dualUseGroupHandler.Create,
+	)
+
+	// PUT - Cập nhật nhóm
+	mux.HandleFunc(
+		"PUT /api/dual-use-groups/{id}",
+		dualUseGroupHandler.Update,
+	)
 	// =====================================
 	// 10. KHỞI ĐỘNG HTTP SERVER
 	// =====================================

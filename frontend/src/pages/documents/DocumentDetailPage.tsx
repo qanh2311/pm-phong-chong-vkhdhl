@@ -34,6 +34,7 @@ export default function DocumentDetailPage({
   const [files, setFiles] = useState<DocumentFile[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [showUpload, setShowUpload] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -50,7 +51,12 @@ export default function DocumentDetailPage({
         });
 
         if (!response.ok) {
-          throw new Error("Không thể tải danh sách file");
+          const message =
+            response.headers.get("content-type")?.split(";")[0].trim() ===
+            "text/plain"
+              ? (await response.text()).trim()
+              : "";
+          throw new Error(message || "Không thể tải danh sách file");
         }
 
         const data: unknown = await response.json();
@@ -77,6 +83,7 @@ export default function DocumentDetailPage({
 
   function uploaded() {
     setShowUpload(false);
+    setNotice("Tải file lên thành công.");
     setRefreshKey((key) => key + 1);
   }
 
@@ -92,6 +99,7 @@ export default function DocumentDetailPage({
 
     setDeletingId(file.id);
     setError("");
+    setNotice("");
 
     try {
       const response = await fetch(`/api/files/${file.id}`, {
@@ -99,9 +107,15 @@ export default function DocumentDetailPage({
       });
 
       if (!response.ok) {
-        throw new Error((await response.text()).trim() || "Xóa file thất bại");
+        const message =
+          response.headers.get("content-type")?.split(";")[0].trim() ===
+          "text/plain"
+            ? (await response.text()).trim()
+            : "";
+        throw new Error(message || "Xóa file thất bại");
       }
 
+      setNotice("Xóa file thành công.");
       setRefreshKey((key) => key + 1);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Có lỗi xảy ra");
@@ -154,6 +168,7 @@ export default function DocumentDetailPage({
 
       {loading && <p>Đang tải danh sách file...</p>}
       {error && <p className="error-message">{error}</p>}
+      {notice && <p className="success-message" role="status">{notice}</p>}
 
       {!loading && !error && (
         <>

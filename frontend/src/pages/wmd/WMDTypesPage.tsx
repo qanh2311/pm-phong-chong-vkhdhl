@@ -35,14 +35,9 @@ const emptyForm: TypeForm = {
 };
 
 const textFields = [
-  { key: "code", label: "Mã loại *", maxLength: 50, required: true },
-  { key: "name", label: "Tên loại *", maxLength: 255, required: true },
-  {
-    key: "other_names",
-    label: "Tên gọi khác",
-    maxLength: 500,
-    required: false,
-  },
+  { key: "code", label: "Mã loại *" },
+  { key: "name", label: "Tên loại *" },
+  { key: "other_names", label: "Tên gọi khác" },
 ] as const;
 const longFields = [
   { key: "info", label: "Thông tin giới thiệu" },
@@ -81,8 +76,21 @@ export default function WMDTypesPage() {
           fetch("/api/wmd-types", { signal: controller.signal }),
           fetch("/api/wmd-groups", { signal: controller.signal }),
         ]);
-        if (!typesRes.ok || !groupsRes.ok) {
-          throw new Error("Không thể tải danh sách loại hoặc nhóm VKHDHL");
+        if (!typesRes.ok) {
+          const message =
+            typesRes.headers.get("content-type")?.split(";")[0].trim() ===
+            "text/plain"
+              ? (await typesRes.text()).trim()
+              : "";
+          throw new Error(message || "Không thể tải danh sách loại VKHDHL");
+        }
+        if (!groupsRes.ok) {
+          const message =
+            groupsRes.headers.get("content-type")?.split(";")[0].trim() ===
+            "text/plain"
+              ? (await groupsRes.text()).trim()
+              : "";
+          throw new Error(message || "Không thể tải danh sách nhóm VKHDHL");
         }
         const types: unknown = await typesRes.json();
         const groupList: unknown = await groupsRes.json();
@@ -155,26 +163,6 @@ export default function WMDTypesPage() {
       info: form.info.trim(),
       characteristics: form.characteristics.trim(),
     };
-    if (!groups.some((group) => group.id === payload.group_id)) {
-      setFormError("Vui lòng chọn nhóm phân loại hợp lệ");
-      return;
-    }
-    if (!/^[A-Z0-9_]{2,50}$/.test(payload.code)) {
-      setFormError("Mã loại phải có 2-50 ký tự A-Z, 0-9 hoặc _");
-      return;
-    }
-    if (
-      Array.from(payload.name).length < 2 ||
-      Array.from(payload.name).length > 255
-    ) {
-      setFormError("Tên loại phải có từ 2 đến 255 ký tự");
-      return;
-    }
-    if (Array.from(payload.other_names).length > 500) {
-      setFormError("Tên gọi khác không được quá 500 ký tự");
-      return;
-    }
-
     const editing = editor !== "create";
     setSaving(true);
     try {
@@ -187,8 +175,13 @@ export default function WMDTypesPage() {
         },
       );
       if (!response.ok) {
+        const message =
+          response.headers.get("content-type")?.split(";")[0].trim() ===
+          "text/plain"
+            ? (await response.text()).trim()
+            : "";
         throw new Error(
-          (await response.text()).trim() || "Không thể lưu loại VKHDHL",
+          message || "Không thể lưu loại VKHDHL",
         );
       }
       setEditor(null);
@@ -356,7 +349,6 @@ export default function WMDTypesPage() {
             <label htmlFor="wmd-group">Nhóm phân loại *</label>
             <select
               id="wmd-group"
-              required
               disabled={saving}
               value={form.group_id || ""}
               onChange={(e) =>
@@ -378,8 +370,6 @@ export default function WMDTypesPage() {
                   id={"wmd-" + field.key}
                   style={{ marginTop: 8 }}
                   value={form[field.key]}
-                  maxLength={field.maxLength}
-                  required={field.required}
                   disabled={saving}
                   onChange={(e) =>
                     setForm({ ...form, [field.key]: e.target.value })

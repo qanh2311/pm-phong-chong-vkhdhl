@@ -7,8 +7,6 @@ type Props = {
   onUploaded: () => void;
 };
 
-const MAX_SIZE = 10 * 1024 * 1024;
-const ALLOWED = [".pdf", ".docx", ".xlsx", ".png", ".jpg", ".jpeg"];
 export default function FileUploadModal({
   documentId,
   onClose,
@@ -24,26 +22,9 @@ export default function FileUploadModal({
 
     setError("");
 
-    if (!file) {
-      setError("Vui lòng chọn file.");
-      return;
-    }
-
-    const ext = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
-
-    if (!ALLOWED.includes(ext)) {
-      setError("Chỉ chấp nhận PDF, PNG và JPG.");
-      return;
-    }
-
-    if (file.size === 0 || file.size > MAX_SIZE) {
-      setError("File phải lớn hơn 0 và không vượt quá 10 MB.");
-      return;
-    }
-
     // FormData dùng để gửi file thực, không phải JSON.
     const formData = new FormData();
-    formData.append("file", file);
+    if (file) formData.append("file", file);
 
     setSaving(true);
 
@@ -54,7 +35,12 @@ export default function FileUploadModal({
       });
 
       if (!response.ok) {
-        throw new Error((await response.text()).trim() || "Tải file thất bại");
+        const message =
+          response.headers.get("content-type")?.split(";")[0].trim() ===
+          "text/plain"
+            ? (await response.text()).trim()
+            : "";
+        throw new Error(message || "Tải file thất bại");
       }
 
       onUploaded();

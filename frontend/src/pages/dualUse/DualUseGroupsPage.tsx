@@ -1,0 +1,477 @@
+import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
+
+// =====================================
+// 1. KIỂU DỮ LIỆU
+// =====================================
+
+type DualUseGroup = {
+  id: number;
+  code: string;
+  name: string;
+  description: string | null;
+  is_active: boolean;
+};
+
+type GroupForm = {
+  code: string;
+  name: string;
+  description: string;
+  is_active: boolean;
+};
+
+const emptyForm: GroupForm = {
+  code: "",
+  name: "",
+  description: "",
+  is_active: true,
+};
+
+// =====================================
+// 2. COMPONENT CHÍNH
+// =====================================
+
+export default function DualUseGroupsPage() {
+  // Danh sách và trạng thái
+  const [items, setItems] = useState<DualUseGroup[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  // Tìm kiếm và lọc
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("all");
+
+  // Form thêm / sửa
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [form, setForm] = useState<GroupForm>(emptyForm);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState("");
+
+  // Popup xem chi tiết
+  const [detail, setDetail] = useState<DualUseGroup | null>(null);
+
+  // =====================================
+  // 3. GET - TẢI DANH SÁCH
+  // =====================================
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function load() {
+      setLoading(true);
+      setError("");
+
+      try {
+        const response = await fetch("/api/dual-use-groups", {
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          const message =
+            response.headers.get("content-type")?.split(";")[0].trim() ===
+            "text/plain"
+              ? (await response.text()).trim()
+              : "";
+          throw new Error(message || "Không thể tải danh sách nhóm hàng hóa");
+        }
+
+        const data: unknown = await response.json();
+
+        if (data !== null && !Array.isArray(data)) {
+          throw new Error("Dữ liệu API không hợp lệ");
+        }
+
+        if (!controller.signal.aborted) {
+          setItems((data ?? []) as DualUseGroup[]);
+        }
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          setError(err instanceof Error ? err.message : "Có lỗi xảy ra");
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void load();
+
+    return () => controller.abort();
+  }, [refreshKey]);
+
+  // =====================================
+  // 4. TÌM KIẾM VÀ LỌC
+  // =====================================
+
+  const keyword = search.trim().toLowerCase();
+
+  const filtered = items
+    .filter((item) => {
+      const matchSearch = [item.code, item.name, item.description ?? ""].some(
+        (value) => value.toLowerCase().includes(keyword),
+      );
+
+      const matchStatus =
+        status === "all" || item.is_active === (status === "active");
+
+      return matchSearch && matchStatus;
+    })
+    .sort((a, b) => a.id - b.id);
+
+  // =====================================
+  // 5. MỞ FORM THÊM / SỬA
+  // =====================================
+
+  function openCreate() {
+    setEditingId(null);
+    setForm({ ...emptyForm });
+    setFormError("");
+    setNotice("");
+    setFormOpen(true);
+  }
+
+  function openEdit(item: DualUseGroup) {
+    setEditingId(item.id);
+
+    setForm({
+      code: item.code,
+      name: item.name,
+      description: item.description ?? "",
+      is_active: item.is_active,
+    });
+
+    setFormError("");
+    setNotice("");
+    setFormOpen(true);
+  }
+
+  // =====================================
+  // 6. POST / PUT - LƯU DỮ LIỆU
+  // =====================================
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (saving) return;
+
+    setFormError("");
+
+    const payload = {
+      code: form.code.trim().toUpperCase(),
+      name: form.name.trim(),
+      description: form.description.trim(),
+      is_active: form.is_active,
+    };
+
+    const editing = editingId !== null;
+
+    setSaving(true);
+
+    try {
+      const url = editing
+        ? `/api/dual-use-groups/${editingId}`
+        : "/api/dual-use-groups";
+
+      const response = await fetch(url, {
+        method: editing ? "PUT" : "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (!response.ok) {
+        const message =
+          response.headers.get("content-type")?.split(";")[0].trim() ===
+          "text/plain"
+            ? (await response.text()).trim()
+            : "";
+
+        throw new Error(message || "Không thể lưu nhóm hàng hóa");
+      }
+
+      setFormOpen(false);
+
+      setNotice(
+        editing ? "Cập nhật nhóm thành công." : "Thêm nhóm thành công.",
+      );
+
+      setRefreshKey((key) => key + 1);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Có lỗi xảy ra");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // =====================================
+  // 7. GIAO DIỆN
+  // =====================================
+
+  return (
+    <section className="content-card">
+      {/* HEADER */}
+      <div className="types-header">
+        <div>
+          <h2>Nhóm hàng hóa lưỡng dụng</h2>
+          <p>Quản lý danh mục nhóm hàng hóa lưỡng dụng.</p>
+        </div>
+
+        <div className="types-actions">
+          <button
+            type="button"
+            className="refresh-btn secondary-btn"
+            disabled={loading}
+            onClick={() => setRefreshKey((key) => key + 1)}
+          >
+            Làm mới
+          </button>
+
+          <button
+            type="button"
+            className="refresh-btn"
+            disabled={saving}
+            onClick={openCreate}
+          >
+            + Thêm nhóm
+          </button>
+        </div>
+      </div>
+
+      {/* TÌM KIẾM VÀ LỌC */}
+      <div className="list-filters">
+        <label className="filter-field">
+          Tìm kiếm
+          <input
+            type="search"
+            placeholder="Mã, tên hoặc mô tả..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </label>
+
+        <label className="filter-field">
+          Trạng thái
+          <select value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="all">Tất cả</option>
+            <option value="active">Đang sử dụng</option>
+            <option value="inactive">Ngừng sử dụng</option>
+          </select>
+        </label>
+      </div>
+
+      {/* THÔNG BÁO */}
+      {notice && (
+        <p className="success-message" role="status">
+          {notice}
+        </p>
+      )}
+
+      {error && (
+        <p className="error-message" role="alert">
+          {error}
+        </p>
+      )}
+
+      {/* DANH SÁCH */}
+      {loading ? (
+        <p>Đang tải dữ liệu...</p>
+      ) : (
+        !error && (
+          <>
+            <p className="record-count">
+              Hiển thị <strong>{filtered.length}</strong> / {items.length} nhóm
+            </p>
+
+            <div className="table-scroll">
+              <table className="document-types-table">
+                <thead>
+                  <tr>
+                    <th>STT</th>
+                    <th>Mã nhóm</th>
+                    <th>Tên nhóm</th>
+                    <th>Mô tả</th>
+                    <th>Trạng thái</th>
+                    <th>Thao tác</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {filtered.map((item, index) => (
+                    <tr key={item.id}>
+                      <td>{index + 1}</td>
+                      <td>{item.code}</td>
+                      <td>{item.name}</td>
+                      <td>{item.description || "—"}</td>
+
+                      <td>
+                        {item.is_active ? "Đang sử dụng" : "Ngừng sử dụng"}
+                      </td>
+
+                      <td>
+                        <div className="file-actions">
+                          <button
+                            type="button"
+                            className="table-action"
+                            onClick={() => setDetail(item)}
+                          >
+                            Chi tiết
+                          </button>
+
+                          <button
+                            type="button"
+                            className="table-action"
+                            disabled={saving}
+                            onClick={() => openEdit(item)}
+                          >
+                            Sửa
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {filtered.length === 0 && (
+              <p className="empty-message">Không có nhóm hàng hóa phù hợp.</p>
+            )}
+          </>
+        )
+      )}
+
+      {/* =====================================
+          8. POPUP THÊM / SỬA
+      ===================================== */}
+
+      {formOpen && (
+        <div className="modal-overlay">
+          <form
+            className="entry-form"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="dual-use-form-title"
+            onSubmit={(event) => void save(event)}
+          >
+            <h3 id="dual-use-form-title">
+              {editingId === null ? "Thêm nhóm" : "Sửa nhóm"}
+            </h3>
+
+            <label htmlFor="dual-code">Mã nhóm *</label>
+            <input
+              id="dual-code"
+              disabled={saving}
+              value={form.code}
+              onChange={(e) => setForm({ ...form, code: e.target.value })}
+            />
+
+            <label htmlFor="dual-name">Tên nhóm *</label>
+            <input
+              id="dual-name"
+              disabled={saving}
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+            />
+
+            <label htmlFor="dual-description">Mô tả</label>
+            <textarea
+              id="dual-description"
+              rows={3}
+              disabled={saving}
+              value={form.description}
+              onChange={(e) =>
+                setForm({ ...form, description: e.target.value })
+              }
+            />
+
+            <label className="wmd-type-checkbox">
+              <input
+                type="checkbox"
+                checked={form.is_active}
+                disabled={saving}
+                onChange={(e) =>
+                  setForm({ ...form, is_active: e.target.checked })
+                }
+              />
+              Đang sử dụng
+            </label>
+
+            {formError && (
+              <p className="error-message" role="alert">
+                {formError}
+              </p>
+            )}
+
+            <div className="form-actions">
+              <button
+                type="button"
+                className="refresh-btn secondary-btn"
+                disabled={saving}
+                onClick={() => setFormOpen(false)}
+              >
+                Hủy
+              </button>
+
+              <button type="submit" className="refresh-btn" disabled={saving}>
+                {saving
+                  ? "Đang lưu..."
+                  : editingId === null
+                    ? "Thêm"
+                    : "Lưu thay đổi"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* =====================================
+          9. POPUP XEM CHI TIẾT
+      ===================================== */}
+
+      {detail && (
+        <div className="modal-overlay">
+          <div
+            className="entry-form"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="dual-use-detail-title"
+          >
+            <h3 id="dual-use-detail-title">Chi tiết nhóm hàng hóa</h3>
+
+            <p>
+              <strong>Mã nhóm:</strong> {detail.code}
+            </p>
+
+            <p>
+              <strong>Tên nhóm:</strong> {detail.name}
+            </p>
+
+            <p>
+              <strong>Mô tả:</strong> {detail.description || "—"}
+            </p>
+
+            <p>
+              <strong>Trạng thái:</strong>{" "}
+              {detail.is_active ? "Đang sử dụng" : "Ngừng sử dụng"}
+            </p>
+
+            <div className="form-actions">
+              <button
+                type="button"
+                className="refresh-btn secondary-btn"
+                onClick={() => setDetail(null)}
+              >
+                Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

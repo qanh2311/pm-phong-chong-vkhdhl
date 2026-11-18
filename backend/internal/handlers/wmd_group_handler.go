@@ -7,7 +7,6 @@ import (
 
 	"errors"
 	"example.com/pm-phong-chong-vkhdhl/backend/internal/repositories"
-	"io"
 	"regexp"
 	"strings"
 	"unicode/utf8"
@@ -59,7 +58,7 @@ func (h *WMDGroupHandler) List(
 
 		http.Error(
 			w,
-			"Không thể lấy danh sách nhóm VKHDHL",
+			"Có lỗi hệ thống, vui lòng thử lại",
 			http.StatusInternalServerError,
 		)
 		return
@@ -85,22 +84,7 @@ func (h *WMDGroupHandler) Create(
 	// 1. Khai báo biến nhận JSON từ client.
 	var input models.CreateWMDGroupRequest
 
-	// 2. Giới hạn JSON tối đa 1 MB.
-	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
-	defer r.Body.Close()
-
-	decoder := json.NewDecoder(r.Body)
-	decoder.DisallowUnknownFields()
-
-	if err := decoder.Decode(&input); err != nil {
-		http.Error(w, "JSON không hợp lệ", http.StatusBadRequest)
-		return
-	}
-
-	// Không cho phép nhiều JSON trong một request.
-	var extra any
-	if err := decoder.Decode(&extra); err != io.EOF {
-		http.Error(w, "JSON không hợp lệ", http.StatusBadRequest)
+	if !decodeJSONBody(w, r, &input, 1<<20) {
 		return
 	}
 
@@ -112,10 +96,14 @@ func (h *WMDGroupHandler) Create(
 	// 4. Kiểm tra mã nhóm.
 	validCode := regexp.MustCompile(`^[A-Z0-9_]{2,50}$`)
 
+	if input.Code == "" {
+		http.Error(w, "Mã nhóm không được để trống", http.StatusBadRequest)
+		return
+	}
 	if !validCode.MatchString(input.Code) {
 		http.Error(
 			w,
-			"Mã nhóm phải có 2-50 ký tự A-Z, 0-9 hoặc _",
+			"Mã nhóm phải có từ 2 đến 50 ký tự A-Z, 0-9 hoặc _",
 			http.StatusBadRequest,
 		)
 		return
@@ -124,6 +112,10 @@ func (h *WMDGroupHandler) Create(
 	// 5. Kiểm tra tên nhóm.
 	nameLength := utf8.RuneCountInString(input.Name)
 
+	if input.Name == "" {
+		http.Error(w, "Tên nhóm không được để trống", http.StatusBadRequest)
+		return
+	}
 	if nameLength < 2 || nameLength > 255 {
 		http.Error(
 			w,
@@ -179,11 +171,7 @@ func (h *WMDGroupHandler) Create(
 				return
 
 			case "23514", "22001":
-				http.Error(
-					w,
-					"Dữ liệu không hợp lệ",
-					http.StatusBadRequest,
-				)
+				http.Error(w, wmdGroupConstraintMessage(pgErr), http.StatusBadRequest)
 				return
 			}
 		}
@@ -192,7 +180,7 @@ func (h *WMDGroupHandler) Create(
 
 		http.Error(
 			w,
-			"Không thể thêm nhóm phân loại",
+			"Có lỗi hệ thống, vui lòng thử lại",
 			http.StatusInternalServerError,
 		)
 		return
@@ -227,21 +215,7 @@ func (h *WMDGroupHandler) Update(
 	// 2. Nhận JSON từ client.
 	var input models.CreateWMDGroupRequest
 
-	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
-	defer r.Body.Close()
-
-	decoder := json.NewDecoder(r.Body)
-	decoder.DisallowUnknownFields()
-
-	if err := decoder.Decode(&input); err != nil {
-		http.Error(w, "JSON không hợp lệ", http.StatusBadRequest)
-		return
-	}
-
-	// Không chấp nhận nhiều JSON.
-	var extra any
-	if err := decoder.Decode(&extra); err != io.EOF {
-		http.Error(w, "JSON không hợp lệ", http.StatusBadRequest)
+	if !decodeJSONBody(w, r, &input, 1<<20) {
 		return
 	}
 
@@ -254,14 +228,22 @@ func (h *WMDGroupHandler) Update(
 	validCode := regexp.MustCompile(`^[A-Z0-9_]{2,50}$`)
 
 	if !validCode.MatchString(input.Code) {
-		http.Error(w, "Mã nhóm không hợp lệ", http.StatusBadRequest)
+		if input.Code == "" {
+			http.Error(w, "Mã nhóm không được để trống", http.StatusBadRequest)
+		} else {
+			http.Error(w, "Mã nhóm phải có từ 2 đến 50 ký tự A-Z, 0-9 hoặc _", http.StatusBadRequest)
+		}
 		return
 	}
 
 	nameLength := utf8.RuneCountInString(input.Name)
 
+	if input.Name == "" {
+		http.Error(w, "Tên nhóm không được để trống", http.StatusBadRequest)
+		return
+	}
 	if nameLength < 2 || nameLength > 255 {
-		http.Error(w, "Tên nhóm phải có 2-255 ký tự", http.StatusBadRequest)
+		http.Error(w, "Tên nhóm phải có từ 2 đến 255 ký tự", http.StatusBadRequest)
 		return
 	}
 
@@ -306,14 +288,14 @@ func (h *WMDGroupHandler) Update(
 			return
 
 		case "23514", "22001":
-			http.Error(w, "Dữ liệu không hợp lệ", http.StatusBadRequest)
+			http.Error(w, wmdGroupConstraintMessage(pgErr), http.StatusBadRequest)
 			return
 		}
 	}
 
 	if err != nil {
 		log.Printf("UpdateWMDGroup: %v", err)
-		http.Error(w, "Không thể cập nhật nhóm", http.StatusInternalServerError)
+		http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
 		return
 	}
 
@@ -323,4 +305,25 @@ func (h *WMDGroupHandler) Update(
 	if err := json.NewEncoder(w).Encode(updated); err != nil {
 		log.Printf("Encode updated WMD group: %v", err)
 	}
+}
+
+func wmdGroupConstraintMessage(pgErr *pgconn.PgError) string {
+	switch pgErr.Code {
+	case "23514":
+		switch pgErr.ConstraintName {
+		case "chk_wmd_group_code":
+			return "Mã nhóm phải có ít nhất 2 ký tự"
+		case "chk_wmd_group_name":
+			return "Tên nhóm phải có ít nhất 2 ký tự"
+		}
+	case "22001":
+		switch pgErr.ColumnName {
+		case "code":
+			return "Mã nhóm không được vượt quá 50 ký tự"
+		case "name":
+			return "Tên nhóm không được vượt quá 255 ký tự"
+		}
+	}
+
+	return "Dữ liệu nhóm không đáp ứng giới hạn lưu trữ"
 }
