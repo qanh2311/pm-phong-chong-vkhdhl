@@ -16,6 +16,9 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
+	"strconv"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // ==========================================
@@ -281,5 +284,236 @@ func (h *WMDTypeHandler) Create(
 
 	if err := json.NewEncoder(w).Encode(created); err != nil {
 		log.Printf("Encode created WMD type: %v", err)
+	}
+}
+
+// ==========================================
+// 5. PUT /api/wmd-types/{id}
+// CẬP NHẬT LOẠI VKHDHL
+// ==========================================
+
+func (h *WMDTypeHandler) Update(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+
+	// --------------------------------------
+	// BƯỚC 1: LẤY ID TỪ URL
+	// --------------------------------------
+
+	id, err := strconv.ParseInt(
+		r.PathValue("id"),
+		10,
+		64,
+	)
+
+	if err != nil || id <= 0 {
+		http.Error(
+			w,
+			"ID loại VKHDHL không hợp lệ",
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	// --------------------------------------
+	// BƯỚC 2: NHẬN JSON TỪ FRONTEND
+	// --------------------------------------
+
+	var input models.CreateWMDTypeRequest
+
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	defer r.Body.Close()
+
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+
+	if err := decoder.Decode(&input); err != nil {
+		http.Error(
+			w,
+			"JSON không hợp lệ",
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	// Không cho phép nhiều JSON.
+	var extra any
+
+	if err := decoder.Decode(&extra); err != io.EOF {
+		http.Error(
+			w,
+			"JSON không hợp lệ",
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	// --------------------------------------
+	// BƯỚC 3: CHUẨN HÓA DỮ LIỆU
+	// --------------------------------------
+
+	input.Code = strings.ToUpper(strings.TrimSpace(input.Code))
+	input.Name = strings.TrimSpace(input.Name)
+	input.OtherNames = strings.TrimSpace(input.OtherNames)
+	input.Info = strings.TrimSpace(input.Info)
+	input.Characteristics = strings.TrimSpace(input.Characteristics)
+
+	// --------------------------------------
+	// BƯỚC 4: KIỂM TRA DỮ LIỆU
+	// --------------------------------------
+
+	// Kiểm tra nhóm phân loại.
+	if input.GroupID <= 0 {
+		http.Error(
+			w,
+			"Nhóm phân loại không hợp lệ",
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	// Kiểm tra mã loại.
+	validCode := regexp.MustCompile(`^[A-Z0-9_]{2,50}$`)
+
+	if !validCode.MatchString(input.Code) {
+		http.Error(
+			w,
+			"Mã loại phải có 2-50 ký tự A-Z, 0-9 hoặc _",
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	// Kiểm tra tên loại.
+	nameLength := utf8.RuneCountInString(input.Name)
+
+	if nameLength < 2 || nameLength > 255 {
+		http.Error(
+			w,
+			"Tên loại phải có từ 2 đến 255 ký tự",
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	// Kiểm tra tên gọi khác.
+	if utf8.RuneCountInString(input.OtherNames) > 500 {
+		http.Error(
+			w,
+			"Tên gọi khác không được vượt quá 500 ký tự",
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	// PUT yêu cầu gửi trạng thái rõ ràng.
+	if input.IsActive == nil {
+		http.Error(
+			w,
+			"Thiếu trạng thái is_active",
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	// --------------------------------------
+	// BƯỚC 5: CHUYỂN SANG PARAMS CỦA SQLC
+	// --------------------------------------
+
+	params := db.UpdateWMDTypeParams{
+		ID:      id,
+		GroupID: input.GroupID,
+		Code:    input.Code,
+		Name:    input.Name,
+
+		OtherNames: pgtype.Text{
+			String: input.OtherNames,
+			Valid:  input.OtherNames != "",
+		},
+
+		Info: pgtype.Text{
+			String: input.Info,
+			Valid:  input.Info != "",
+		},
+
+		Characteristics: pgtype.Text{
+			String: input.Characteristics,
+			Valid:  input.Characteristics != "",
+		},
+
+		IsActive: *input.IsActive,
+	}
+
+	// --------------------------------------
+	// BƯỚC 6: GỌI REPOSITORY ĐỂ CẬP NHẬT
+	// --------------------------------------
+
+	updated, err := h.repo.Update(r.Context(), params)
+
+	if err != nil {
+
+		// Không tìm thấy ID cần sửa.
+		if errors.Is(err, pgx.ErrNoRows) {
+			http.Error(
+				w,
+				"Không tìm thấy loại VKHDHL",
+				http.StatusNotFound,
+			)
+			return
+		}
+
+		var pgErr *pgconn.PgError
+
+		if errors.As(err, &pgErr) {
+			switch pgErr.Code {
+
+			// Mã loại bị trùng.
+			case "23505":
+				http.Error(
+					w,
+					"Mã loại VKHDHL đã tồn tại",
+					http.StatusConflict,
+				)
+				return
+
+			// Nhóm phân loại không tồn tại.
+			case "23503":
+				http.Error(
+					w,
+					"Nhóm phân loại không tồn tại",
+					http.StatusBadRequest,
+				)
+				return
+
+			// Dữ liệu vi phạm ràng buộc.
+			case "23514", "22001":
+				http.Error(
+					w,
+					"Dữ liệu loại VKHDHL không hợp lệ",
+					http.StatusBadRequest,
+				)
+				return
+			}
+		}
+
+		log.Printf("UpdateWMDType: %v", err)
+
+		http.Error(
+			w,
+			"Không thể cập nhật loại VKHDHL",
+			http.StatusInternalServerError,
+		)
+		return
+	}
+
+	// --------------------------------------
+	// BƯỚC 7: TRẢ KẾT QUẢ
+	// --------------------------------------
+
+	w.Header().Set("Content-Type", "application/json")
+
+	if err := json.NewEncoder(w).Encode(updated); err != nil {
+		log.Printf("Encode updated WMD type: %v", err)
 	}
 }

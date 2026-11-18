@@ -47,3 +47,25 @@ func (repo *WMDTypeRepository) Create(
 	// 3. Trả về loại VKHDHL vừa tạo.
 	return created, nil
 }
+
+
+// ==========================================
+// 5. PUT - CẬP NHẬT LOẠI VKHDHL
+// ==========================================
+
+func (repo *WMDTypeRepository) Update(
+	ctx context.Context,
+	input db.UpdateWMDTypeParams,
+) (db.WmdType, error) {
+
+	// 1. Gọi hàm UPDATE do sqlc sinh ra.
+	updated, err := repo.queries.UpdateWMDType(ctx, input)
+
+	// 2. Nếu PostgreSQL trả về lỗi.
+	if err != nil {
+		return db.WmdType{}, err
+	}
+
+	// 3. Trả bản ghi sau khi cập nhật.
+	return updated, nil
+}

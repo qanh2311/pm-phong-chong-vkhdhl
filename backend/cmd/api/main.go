@@ -212,6 +212,12 @@ mux.HandleFunc(
 	"POST /api/wmd-types",
 	wmdTypeHandler.Create,
 )
+
+// PUT: Cập nhật thông tin loại VKHDHL
+mux.HandleFunc(
+    "PUT /api/wmd-types/{id}",
+    wmdTypeHandler.Update,
+)
 	
 	// =====================================
 	// 10. KHỞI ĐỘNG HTTP SERVER

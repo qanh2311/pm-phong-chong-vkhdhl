@@ -146,3 +146,62 @@ func (q *Queries) ListWMDTypes(ctx context.Context) ([]ListWMDTypesRow, error) {
 	}
 	return items, nil
 }
+
+const updateWMDType = `-- name: UpdateWMDType :one
+
+UPDATE wmd_type
+SET
+    group_id = $2,
+    code = $3,
+    name = $4,
+    other_names = $5,
+    info = $6,
+    characteristics = $7,
+    is_active = $8,
+    updated_at = NOW()
+WHERE id = $1
+  AND deleted_at IS NULL
+RETURNING id, group_id, code, name, other_names, info, characteristics, is_active, created_at, updated_at, deleted_at
+`
+
+type UpdateWMDTypeParams struct {
+	ID              int64       `json:"id"`
+	GroupID         int64       `json:"group_id"`
+	Code            string      `json:"code"`
+	Name            string      `json:"name"`
+	OtherNames      pgtype.Text `json:"other_names"`
+	Info            pgtype.Text `json:"info"`
+	Characteristics pgtype.Text `json:"characteristics"`
+	IsActive        bool        `json:"is_active"`
+}
+
+// ==========================================
+// UC2: CẬP NHẬT LOẠI VKHDHL
+// ==========================================
+func (q *Queries) UpdateWMDType(ctx context.Context, arg UpdateWMDTypeParams) (WmdType, error) {
+	row := q.db.QueryRow(ctx, updateWMDType,
+		arg.ID,
+		arg.GroupID,
+		arg.Code,
+		arg.Name,
+		arg.OtherNames,
+		arg.Info,
+		arg.Characteristics,
+		arg.IsActive,
+	)
+	var i WmdType
+	err := row.Scan(
+		&i.ID,
+		&i.GroupID,
+		&i.Code,
+		&i.Name,
+		&i.OtherNames,
+		&i.Info,
+		&i.Characteristics,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
