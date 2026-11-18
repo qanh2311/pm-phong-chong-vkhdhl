@@ -48,3 +48,22 @@ VALUES (
     $7
 )
 RETURNING *;
+
+-- ==========================================
+-- UC2: CẬP NHẬT LOẠI VKHDHL
+-- ==========================================
+
+-- name: UpdateWMDType :one
+UPDATE wmd_type
+SET
+    group_id = $2,
+    code = $3,
+    name = $4,
+    other_names = $5,
+    info = $6,
+    characteristics = $7,
+    is_active = $8,
+    updated_at = NOW()
+WHERE id = $1
+  AND deleted_at IS NULL
+RETURNING *;

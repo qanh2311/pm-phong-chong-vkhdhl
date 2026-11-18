@@ -50,6 +50,9 @@ export default function WMDTypesPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
+  // null: đang thêm mới.
+  // Có ID: đang sửa bản ghi tương ứng.
+  const [editingId, setEditingId] = useState<number | null>(null);
 
   // Popup xem chi tiết.
   const [viewingItem, setViewingItem] = useState<WMDType | null>(null);
@@ -154,6 +157,8 @@ export default function WMDTypesPage() {
   // ==========================================
 
   function openCreate() {
+    // null = thêm mới; tránh giữ lại ID từ lần sửa trước.
+    setEditingId(null);
     setGroupId("");
     setCode("");
     setName("");
@@ -168,10 +173,29 @@ export default function WMDTypesPage() {
   }
 
   // ==========================================
-  // 6. POST - THÊM LOẠI VKHDHL
+  // 6. MỞ POPUP SỬA VỚI DỮ LIỆU HIỆN CÓ
   // ==========================================
 
-  async function createType(event: FormEvent<HTMLFormElement>) {
+  function openEdit(item: WMDType) {
+    setEditingId(item.id);
+    setGroupId(String(item.group_id));
+    setCode(item.code);
+    setName(item.name);
+    setOtherNames(item.other_names ?? "");
+    setInfo(item.info ?? "");
+    setCharacteristics(item.characteristics ?? "");
+    setIsActive(item.is_active);
+
+    setFormError("");
+    setNotice("");
+    setFormOpen(true);
+  }
+
+  // ==========================================
+  // 7. POST / PUT - THÊM HOẶC SỬA LOẠI VKHDHL
+  // ==========================================
+
+  async function saveType(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (saving) return;
@@ -213,11 +237,15 @@ export default function WMDTypesPage() {
       return;
     }
 
+    const isEditing = editingId !== null;
     setSaving(true);
 
     try {
-      const response = await fetch("/api/wmd-types", {
-        method: "POST",
+      // Thêm gọi POST, sửa gọi PUT với ID thật (không dùng STT).
+      const url = isEditing ? "/api/wmd-types/" + editingId : "/api/wmd-types";
+
+      const response = await fetch(url, {
+        method: isEditing ? "PUT" : "POST",
         headers: {
           "Content-Type": "application/json",
         },
@@ -235,12 +263,17 @@ export default function WMDTypesPage() {
       if (!response.ok) {
         const message = (await response.text()).trim();
 
-        throw new Error(message || "Không thể thêm loại VKHDHL");
+        throw new Error(message || "Không thể lưu loại VKHDHL");
       }
 
-      // Thêm thành công.
+      // Lưu thành công: đóng popup và tải lại danh sách.
       setFormOpen(false);
-      setNotice("Thêm loại VKHDHL thành công.");
+      setEditingId(null);
+      setNotice(
+        isEditing
+          ? "Cập nhật loại VKHDHL thành công."
+          : "Thêm loại VKHDHL thành công.",
+      );
 
       // Tải lại danh sách.
       setRefreshKey((value) => value + 1);
@@ -379,13 +412,23 @@ export default function WMDTypesPage() {
                     <td>{item.other_names || "—"}</td>
                     <td>{item.is_active ? "Đang sử dụng" : "Ngừng sử dụng"}</td>
                     <td>
-                      <button
-                        type="button"
-                        className="table-action"
-                        onClick={() => setViewingItem(item)}
-                      >
-                        Chi tiết
-                      </button>
+                      <div className="file-actions">
+                        <button
+                          type="button"
+                          className="table-action"
+                          onClick={() => setViewingItem(item)}
+                        >
+                          Chi tiết
+                        </button>
+                        <button
+                          type="button"
+                          className="table-action"
+                          disabled={saving}
+                          onClick={() => openEdit(item)}
+                        >
+                          Sửa
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -406,16 +449,18 @@ export default function WMDTypesPage() {
       ) : null}
 
       {/* =====================================
-          10. POPUP THÊM LOẠI VKHDHL
+          10. POPUP DÙNG CHUNG CHO THÊM / SỬA
          ===================================== */}
 
       {formOpen && (
         <div className="modal-overlay">
           <form
             className="entry-form wmd-type-form"
-            onSubmit={(event) => void createType(event)}
+            onSubmit={(event) => void saveType(event)}
           >
-            <h3>Thêm loại VKHDHL</h3>
+            <h3>
+              {editingId === null ? "Thêm loại VKHDHL" : "Sửa loại VKHDHL"}
+            </h3>
 
             <label htmlFor="wmd-type-group">Nhóm phân loại *</label>
             <select
@@ -510,7 +555,11 @@ export default function WMDTypesPage() {
               </button>
 
               <button type="submit" className="refresh-btn" disabled={saving}>
-                {saving ? "Đang thêm..." : "Thêm loại"}
+                {saving
+                  ? "Đang lưu..."
+                  : editingId === null
+                    ? "Thêm loại"
+                    : "Lưu thay đổi"}
               </button>
             </div>
           </form>
