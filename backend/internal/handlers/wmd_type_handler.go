@@ -1,0 +1,285 @@
+package handlers
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"log"
+	"net/http"
+	"regexp"
+	"strings"
+	"unicode/utf8"
+
+	"example.com/pm-phong-chong-vkhdhl/backend/internal/db"
+	"example.com/pm-phong-chong-vkhdhl/backend/internal/models"
+	"example.com/pm-phong-chong-vkhdhl/backend/internal/repositories"
+
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+// ==========================================
+// 1. KHAI BÁO HANDLER
+// ==========================================
+
+type WMDTypeHandler struct {
+	repo *repositories.WMDTypeRepository
+}
+
+// ==========================================
+// 2. CONSTRUCTOR
+// ==========================================
+
+func NewWMDTypeHandler(
+	repo *repositories.WMDTypeRepository,
+) *WMDTypeHandler {
+
+	return &WMDTypeHandler{
+		repo: repo,
+	}
+}
+
+// ==========================================
+// 3. GET /api/wmd-types
+// LẤY DANH SÁCH LOẠI VKHDHL
+// ==========================================
+
+func (h *WMDTypeHandler) List(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+
+	// 1. Lấy dữ liệu từ Repository.
+	types, err := h.repo.List(r.Context())
+
+	// 2. Xử lý lỗi database.
+	if err != nil {
+		log.Printf("ListWMDTypes: %v", err)
+
+		http.Error(
+			w,
+			"Không thể lấy danh sách loại VKHDHL",
+			http.StatusInternalServerError,
+		)
+		return
+	}
+
+	// 3. Trả JSON.
+	w.Header().Set("Content-Type", "application/json")
+
+	if err := json.NewEncoder(w).Encode(types); err != nil {
+		log.Printf("Encode WMD types: %v", err)
+	}
+}
+
+// ==========================================
+// 4. POST /api/wmd-types
+// THÊM LOẠI VKHDHL
+// ==========================================
+
+func (h *WMDTypeHandler) Create(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+
+	// --------------------------------------
+	// BƯỚC 1: NHẬN JSON TỪ FRONTEND
+	// --------------------------------------
+
+	var input models.CreateWMDTypeRequest
+
+	// Giới hạn request body tối đa 1 MB.
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	defer r.Body.Close()
+
+	decoder := json.NewDecoder(r.Body)
+
+	// Không cho phép các trường JSON không khai báo.
+	decoder.DisallowUnknownFields()
+
+	if err := decoder.Decode(&input); err != nil {
+		http.Error(
+			w,
+			"JSON không hợp lệ",
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	// Không chấp nhận nhiều đối tượng JSON.
+	var extra any
+
+	if err := decoder.Decode(&extra); err != io.EOF {
+		http.Error(
+			w,
+			"JSON không hợp lệ",
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	// --------------------------------------
+	// BƯỚC 2: CHUẨN HÓA DỮ LIỆU
+	// --------------------------------------
+
+	input.Code = strings.ToUpper(strings.TrimSpace(input.Code))
+	input.Name = strings.TrimSpace(input.Name)
+	input.OtherNames = strings.TrimSpace(input.OtherNames)
+	input.Info = strings.TrimSpace(input.Info)
+	input.Characteristics = strings.TrimSpace(input.Characteristics)
+
+	// --------------------------------------
+	// BƯỚC 3: KIỂM TRA GROUP_ID
+	// --------------------------------------
+
+	if input.GroupID <= 0 {
+		http.Error(
+			w,
+			"Nhóm phân loại không hợp lệ",
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	// --------------------------------------
+	// BƯỚC 4: KIỂM TRA MÃ LOẠI
+	// --------------------------------------
+
+	validCode := regexp.MustCompile(`^[A-Z0-9_]{2,50}$`)
+
+	if !validCode.MatchString(input.Code) {
+		http.Error(
+			w,
+			"Mã loại phải có 2-50 ký tự A-Z, 0-9 hoặc _",
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	// --------------------------------------
+	// BƯỚC 5: KIỂM TRA TÊN LOẠI
+	// --------------------------------------
+
+	nameLength := utf8.RuneCountInString(input.Name)
+
+	if nameLength < 2 || nameLength > 255 {
+		http.Error(
+			w,
+			"Tên loại phải có từ 2 đến 255 ký tự",
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	// Tên gọi khác tối đa 500 ký tự.
+	if utf8.RuneCountInString(input.OtherNames) > 500 {
+		http.Error(
+			w,
+			"Tên gọi khác không được vượt quá 500 ký tự",
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	// --------------------------------------
+	// BƯỚC 6: XÁC ĐỊNH TRẠNG THÁI
+	// --------------------------------------
+
+	// Mặc định đang sử dụng.
+	isActive := true
+
+	if input.IsActive != nil {
+		isActive = *input.IsActive
+	}
+
+	// --------------------------------------
+	// BƯỚC 7: CHUYỂN SANG PARAMS CỦA SQLC
+	// --------------------------------------
+
+	params := db.CreateWMDTypeParams{
+		GroupID: input.GroupID,
+		Code:    input.Code,
+		Name:    input.Name,
+
+		OtherNames: pgtype.Text{
+			String: input.OtherNames,
+			Valid:  input.OtherNames != "",
+		},
+
+		Info: pgtype.Text{
+			String: input.Info,
+			Valid:  input.Info != "",
+		},
+
+		Characteristics: pgtype.Text{
+			String: input.Characteristics,
+			Valid:  input.Characteristics != "",
+		},
+
+		IsActive: isActive,
+	}
+
+	// --------------------------------------
+	// BƯỚC 8: LƯU VÀO DATABASE
+	// --------------------------------------
+
+	created, err := h.repo.Create(r.Context(), params)
+
+	if err != nil {
+
+		var pgErr *pgconn.PgError
+
+		if errors.As(err, &pgErr) {
+
+			switch pgErr.Code {
+
+			// Mã loại bị trùng.
+			case "23505":
+				http.Error(
+					w,
+					"Mã loại VKHDHL đã tồn tại",
+					http.StatusConflict,
+				)
+				return
+
+			// group_id không tồn tại.
+			case "23503":
+				http.Error(
+					w,
+					"Nhóm phân loại không tồn tại",
+					http.StatusBadRequest,
+				)
+				return
+
+			// Vi phạm CHECK hoặc vượt giới hạn cột.
+			case "23514", "22001":
+				http.Error(
+					w,
+					"Dữ liệu loại VKHDHL không hợp lệ",
+					http.StatusBadRequest,
+				)
+				return
+			}
+		}
+
+		log.Printf("CreateWMDType: %v", err)
+
+		http.Error(
+			w,
+			"Không thể thêm loại VKHDHL",
+			http.StatusInternalServerError,
+		)
+		return
+	}
+
+	// --------------------------------------
+	// BƯỚC 9: TRẢ KẾT QUẢ THÀNH CÔNG
+	// --------------------------------------
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+
+	if err := json.NewEncoder(w).Encode(created); err != nil {
+		log.Printf("Encode created WMD type: %v", err)
+	}
+}

@@ -62,6 +62,9 @@ func main() {
 	wmdGroupRepo := repositories.NewWMDGroupRepository(queries)
 	wmdGroupHandler := handlers.NewWMDGroupHandler(wmdGroupRepo)
 
+	// 4.5. Quản lý loại VKHDHL
+wmdTypeRepo := repositories.NewWMDTypeRepository(queries)
+wmdTypeHandler := handlers.NewWMDTypeHandler(wmdTypeRepo)
 	// =====================================
 	// 5. KHỞI TẠO HTTP ROUTER
 	// =====================================
@@ -194,6 +197,22 @@ func main() {
 		wmdGroupHandler.Update,
 	)
 
+// =====================================
+// API UC2 - QUẢN LÝ LOẠI VKHDHL
+// =====================================
+
+// GET: Lấy danh sách loại VKHDHL.
+mux.HandleFunc(
+	"GET /api/wmd-types",
+	wmdTypeHandler.List,
+)
+
+// POST: Thêm loại VKHDHL.
+mux.HandleFunc(
+	"POST /api/wmd-types",
+	wmdTypeHandler.Create,
+)
+	
 	// =====================================
 	// 10. KHỞI ĐỘNG HTTP SERVER
 	// =====================================

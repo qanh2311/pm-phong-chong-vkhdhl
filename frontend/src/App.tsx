@@ -3,6 +3,7 @@ import DashboardLayout from "./layouts/DashboardLayout";
 import DocumentTypesPage from "./pages/documents/DocumentTypesPage";
 import DocumentsPage from "./pages/documents/DocumentsPage";
 import WMDGroupsPage from "./pages/wmd/WMDGroupsPage";
+import WMDTypesPage from "./pages/wmd/WMDTypesPage";
 
 import "./App.css";
 
@@ -14,6 +15,7 @@ function App() {
     "document-types": "Quản lý loại tài liệu",
     documents: "Quản lý tài liệu kỹ thuật",
     "wmd-groups": "Quản lý nhóm phân loại VKHDHL",
+    "wmd-types": "Quản lý loại VKHDHL",
   };
 
   return (
@@ -28,6 +30,8 @@ function App() {
         <DocumentsPage />
       ) : page === "wmd-groups" ? (
         <WMDGroupsPage />
+      ) : page === "wmd-types" ? (
+        <WMDTypesPage />
       ) : (
         <section className="content-card">
           <h2>{titles[page]}</h2>

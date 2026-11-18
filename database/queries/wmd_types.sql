@@ -22,3 +22,29 @@ JOIN wmd_group AS wg
     ON wt.group_id = wg.id
 WHERE wt.deleted_at IS NULL
 ORDER BY wt.id ASC;
+
+
+-- ==========================================
+-- UC2: THÊM LOẠI VKHDHL
+-- ==========================================
+
+-- name: CreateWMDType :one
+INSERT INTO wmd_type (
+    group_id,
+    code,
+    name,
+    other_names,
+    info,
+    characteristics,
+    is_active
+)
+VALUES (
+    $1,
+    $2,
+    $3,
+    $4,
+    $5,
+    $6,
+    $7
+)
+RETURNING *;

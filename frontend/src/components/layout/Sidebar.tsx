@@ -12,8 +12,8 @@ export default function Sidebar({
       { id: "document-types", label: "Loại tài liệu" },
       { id: "documents", label: "Tài liệu kỹ thuật" },
       { id: "wmd-groups", label: "Nhóm phân loại VKHDHL" },
+      { id: "wmd-types", label: "Loại VKHDHL" },
     ];
-
     return (
         <aside className="sidebar">
             <div className="sidebar-logo">

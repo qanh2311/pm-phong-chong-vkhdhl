@@ -455,3 +455,36 @@ button { font: inherit; cursor: pointer; }
   width: auto;
   margin-right: 8px;
 }
+
+/* ==========================================
+   UC2 - GIAO DIỆN LOẠI VKHDHL
+========================================== */
+
+/* Popup rộng hơn vì có nhiều trường nhập liệu */
+.modal-overlay .wmd-type-form {
+  max-width: 620px;
+}
+
+/* Checkbox trạng thái */
+.wmd-type-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wmd-type-checkbox input {
+  width: auto;
+  margin: 0;
+}
+
+/* Giữ các cột bảng dễ đọc */
+.document-types-table td {
+  overflow-wrap: anywhere;
+}
+
+/* Nội dung dài trong popup chi tiết */
+.wmd-type-form p {
+  margin: 4px 0;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}

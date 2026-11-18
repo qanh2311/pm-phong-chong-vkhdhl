@@ -11,6 +11,69 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const createWMDType = `-- name: CreateWMDType :one
+
+INSERT INTO wmd_type (
+    group_id,
+    code,
+    name,
+    other_names,
+    info,
+    characteristics,
+    is_active
+)
+VALUES (
+    $1,
+    $2,
+    $3,
+    $4,
+    $5,
+    $6,
+    $7
+)
+RETURNING id, group_id, code, name, other_names, info, characteristics, is_active, created_at, updated_at, deleted_at
+`
+
+type CreateWMDTypeParams struct {
+	GroupID         int64       `json:"group_id"`
+	Code            string      `json:"code"`
+	Name            string      `json:"name"`
+	OtherNames      pgtype.Text `json:"other_names"`
+	Info            pgtype.Text `json:"info"`
+	Characteristics pgtype.Text `json:"characteristics"`
+	IsActive        bool        `json:"is_active"`
+}
+
+// ==========================================
+// UC2: THÊM LOẠI VKHDHL
+// ==========================================
+func (q *Queries) CreateWMDType(ctx context.Context, arg CreateWMDTypeParams) (WmdType, error) {
+	row := q.db.QueryRow(ctx, createWMDType,
+		arg.GroupID,
+		arg.Code,
+		arg.Name,
+		arg.OtherNames,
+		arg.Info,
+		arg.Characteristics,
+		arg.IsActive,
+	)
+	var i WmdType
+	err := row.Scan(
+		&i.ID,
+		&i.GroupID,
+		&i.Code,
+		&i.Name,
+		&i.OtherNames,
+		&i.Info,
+		&i.Characteristics,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
 const listWMDTypes = `-- name: ListWMDTypes :many
 
 SELECT
@@ -48,9 +111,9 @@ type ListWMDTypesRow struct {
 	DeletedAt       pgtype.Timestamptz `json:"deleted_at"`
 }
 
+// ==========================================
 // UC2: LẤY DANH SÁCH CÁC LOẠI VKHDHL
-
-
+// ==========================================
 func (q *Queries) ListWMDTypes(ctx context.Context) ([]ListWMDTypesRow, error) {
 	rows, err := q.db.Query(ctx, listWMDTypes)
 	if err != nil {
