@@ -27,52 +27,408 @@ button { font: inherit; cursor: pointer; }
   min-height: 100vh;
 }
 
+/* =========================================
+   SIDEBAR CHÍNH
+   ========================================= */
+
 .sidebar {
-  width: 250px;
-  min-height: 100vh;
+  width: 280px;
+  height: 100vh;
+  position: sticky;
+  top: 0;
   flex-shrink: 0;
-  padding: 24px 16px;
-  background: #17263d;
-  color: white;
+  padding: 0;
+  background: #0f172a;
+  border-right: 1px solid #1e293b;
+  color: #f1f5f9;
   display: flex;
   flex-direction: column;
+  user-select: none;
+  z-index: 40;
+  box-shadow: 4px 0 24px rgba(0, 0, 0, 0.15);
 }
 
-.sidebar-logo { padding: 10px 14px 28px; }
-
-.sidebar-logo h2 {
-  margin: 0;
-  font-size: 22px;
-  color: white;
+/* --- LOGO HEADER --- */
+.sidebar-logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.02);
 }
 
-.sidebar-logo p {
-  margin-top: 10px;
-  color: #b4c4d8;
-  font-size: 13px;
+.logo-badge {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+  flex-shrink: 0;
 }
 
-.sidebar-menu {
+.logo-badge-icon {
+  width: 24px;
+  height: 24px;
+  stroke: #ffffff;
+}
+
+.logo-info {
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+}
+
+.logo-title-row {
+  display: flex;
+  align-items: center;
   gap: 8px;
 }
 
-.sidebar-menu button {
+.logo-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #ffffff;
+}
+
+.logo-tag {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(59, 130, 246, 0.18);
+  color: #60a5fa;
+  border: 1px solid rgba(96, 165, 250, 0.3);
+  letter-spacing: 0.03em;
+}
+
+.logo-subtitle {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* --- MENU NAVIGATION --- */
+.sidebar-menu {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Tùy biến thanh cuộn mỏng đẹp */
+.sidebar-menu::-webkit-scrollbar {
+  width: 5px;
+}
+.sidebar-menu::-webkit-scrollbar-track {
+  background: transparent;
+}
+.sidebar-menu::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+}
+.sidebar-menu::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.sidebar-single-item {
+  display: flex;
+  flex-direction: column;
+}
+
+/* --- LIÊN KẾT MENU (BUTTONS) --- */
+.sidebar-link {
   width: 100%;
-  padding: 13px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
   background: transparent;
   border: 0;
   border-radius: 8px;
-  color: #d5e0ee;
+  color: #94a3b8;
+  font-size: 13.5px;
+  font-weight: 500;
   text-align: left;
-  transition: background 0.2s;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  cursor: pointer;
+  position: relative;
 }
 
-.sidebar-menu button:hover,
-.sidebar-menu button.active {
-  background: #344c6a;
-  color: white;
+.sidebar-link .menu-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  stroke: #94a3b8;
+  transition: stroke 0.2s;
+}
+
+.sidebar-link .link-text {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-link:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #f8fafc;
+}
+
+.sidebar-link:hover .menu-icon {
+  stroke: #f8fafc;
+}
+
+.sidebar-link.active {
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+}
+
+.sidebar-link.active .menu-icon {
+  stroke: #ffffff;
+}
+
+.sidebar-link:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 1px;
+}
+
+.sidebar-link .active-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.8);
+}
+
+.sidebar-link.sub-link {
+  padding: 9px 12px;
+  font-size: 13px;
+}
+
+.sidebar-link.sub-link .active-indicator {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.8);
+}
+
+/* --- ACCORDION SECTIONS --- */
+.sidebar-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 8px 10px;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  color: #64748b;
+  transition: all 0.2s;
+  user-select: none;
+}
+
+.sidebar-section-header:hover {
+  background: rgba(255, 255, 255, 0.04);
+  color: #cbd5e1;
+}
+
+.sidebar-section-header:hover .section-lead-icon,
+.sidebar-section-header:hover .chevron-icon {
+  stroke: #cbd5e1;
+}
+
+.section-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.section-lead-icon {
+  width: 15px;
+  height: 15px;
+  stroke: #64748b;
+  flex-shrink: 0;
+  transition: stroke 0.2s;
+}
+
+.sidebar-section-title {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: inherit;
+}
+
+.chevron-icon {
+  width: 15px;
+  height: 15px;
+  stroke: #64748b;
+  flex-shrink: 0;
+  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), stroke 0.2s;
+}
+
+.chevron-icon.rotate {
+  transform: rotate(180deg);
+}
+
+.sidebar-section.has-active .sidebar-section-header {
+  color: #93c5fd;
+}
+
+.sidebar-section.has-active .section-lead-icon {
+  stroke: #60a5fa;
+}
+
+/* Wrapper đóng / mở mượt mà */
+.sidebar-section-links-wrapper {
+  overflow: hidden;
+  transition: max-height 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease;
+}
+
+.sidebar-section.is-open .sidebar-section-links-wrapper {
+  max-height: 500px;
+  opacity: 1;
+}
+
+.sidebar-section.is-collapsed .sidebar-section-links-wrapper {
+  max-height: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sidebar-section-links {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 4px;
+  margin-left: 14px;
+  padding-left: 8px;
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* --- FOOTER NGƯỜI DÙNG & ĐĂNG XUẤT --- */
+.sidebar-footer {
+  padding: 14px 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(11, 17, 32, 0.7);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: auto;
+}
+
+.user-profile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.user-avatar-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.user-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #334155, #1e293b);
+  color: #f8fafc;
+  font-weight: 700;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid #475569;
+}
+
+.user-status-dot {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 9px;
+  height: 9px;
+  background: #22c55e;
+  border: 2px solid #0f172a;
+  border-radius: 50%;
+}
+
+.user-info {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.user-name {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.user-role {
+  margin: 1px 0 0;
+  font-size: 11px;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.logout-button {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: #94a3b8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+
+.logout-button:hover {
+  background: rgba(239, 68, 68, 0.15);
+  border-color: rgba(239, 68, 68, 0.35);
+  color: #ef4444;
+}
+
+.logout-button .action-icon {
+  width: 17px;
+  height: 17px;
+  stroke: currentColor;
 }
 
 .main-area {

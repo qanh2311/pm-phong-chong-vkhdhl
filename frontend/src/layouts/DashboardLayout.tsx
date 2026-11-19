@@ -7,6 +7,7 @@ type DashboardLayoutProps = {
   title: string;
   currentPage: string;
   onNavigate: (page: string) => void;
+  onLogout?: () => void;
 };
 
 export default function DashboardLayout({
@@ -14,10 +15,11 @@ export default function DashboardLayout({
   title,
   currentPage,
   onNavigate,
+  onLogout,
 }: DashboardLayoutProps) {
   return (
     <div className="app-layout">
-      <Sidebar currentPage={currentPage} onNavigate={onNavigate} />
+      <Sidebar currentPage={currentPage} onNavigate={onNavigate} onLogout={onLogout} />
 
       <div className="main-area">
         <Topbar title={title} />
