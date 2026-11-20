@@ -55,6 +55,27 @@ func TestBusinessErrorResponses(t *testing.T) {
 			message: "liên kết",
 		},
 		{
+			name:    "invalid WMD type IDs",
+			write:   writeDualUseGoodWMDTypesError,
+			err:     repositories.ErrDualUseGoodWMDTypeIDsInvalid,
+			status:  http.StatusBadRequest,
+			message: "không hợp lệ",
+		},
+		{
+			name:    "missing or soft-deleted WMD type",
+			write:   writeDualUseGoodWMDTypesError,
+			err:     repositories.ErrDualUseGoodWMDTypeNotFound,
+			status:  http.StatusBadRequest,
+			message: "không tồn tại",
+		},
+		{
+			name:    "inactive WMD type",
+			write:   writeDualUseGoodWMDTypesError,
+			err:     repositories.ErrDualUseGoodWMDTypeInactive,
+			status:  http.StatusConflict,
+			message: "đã ngừng sử dụng",
+		},
+		{
 			name:    "active goods prevent group deactivation",
 			write:   writeDualUseGroupUpdateError,
 			err:     repositories.ErrDualUseGroupHasActiveGoods,

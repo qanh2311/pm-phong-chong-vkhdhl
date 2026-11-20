@@ -40,14 +40,15 @@ func NewDualUseGoodHandler(
 // ========================================
 
 type createDualUseGoodRequest struct {
-	GroupID        int64  `json:"group_id"`
-	Code           string `json:"code"`
-	Name           string `json:"name"`
-	OtherNames     string `json:"other_names"`
-	HsCode         string `json:"hs_code"`
-	Description    string `json:"description"`
-	Specifications string `json:"specifications"`
-	IsActive       *bool  `json:"is_active"`
+	GroupID        int64   `json:"group_id"`
+	Code           string  `json:"code"`
+	Name           string  `json:"name"`
+	OtherNames     string  `json:"other_names"`
+	HsCode         string  `json:"hs_code"`
+	Description    string  `json:"description"`
+	Specifications string  `json:"specifications"`
+	IsActive       *bool   `json:"is_active"`
+	WMDTypeIDs     []int64 `json:"wmd_type_ids"`
 }
 
 // ========================================
@@ -72,7 +73,7 @@ func (h *DualUseGoodHandler) List(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	items, err := h.repo.List(r.Context())
+	items, err := h.repo.ListWithWMDTypes(r.Context())
 
 	if err != nil {
 		log.Printf("ListDualUseGoods: %v", err)
@@ -216,10 +217,17 @@ func (h *DualUseGoodHandler) Create(
 		IsActive:       isActive,
 	}
 
-	good, err := h.repo.Create(r.Context(), params)
+	good, err := h.repo.CreateWithWMDTypes(
+		r.Context(),
+		params,
+		input.WMDTypeIDs,
+	)
 
 	if err != nil {
 		if writeDualUseGoodCreateGroupError(w, err) {
+			return
+		}
+		if writeDualUseGoodWMDTypesError(w, err) {
 			return
 		}
 
@@ -418,10 +426,17 @@ func (h *DualUseGoodHandler) Update(
 		IsActive:       *input.IsActive,
 	}
 
-	good, err := h.repo.Update(r.Context(), params)
+	good, err := h.repo.UpdateWithWMDTypes(
+		r.Context(),
+		params,
+		input.WMDTypeIDs,
+	)
 
 	if err != nil {
 		if writeDualUseGoodUpdateGroupError(w, err) {
+			return
+		}
+		if writeDualUseGoodWMDTypesError(w, err) {
 			return
 		}
 
@@ -566,6 +581,22 @@ func writeDualUseGoodUpdateGroupError(w http.ResponseWriter, err error) bool {
 	}
 	if errors.Is(err, repositories.ErrDualUseGroupInactive) {
 		http.Error(w, "Nhóm hàng hóa đã ngừng sử dụng, không thể chuyển hoặc kích hoạt hàng hóa", http.StatusConflict)
+		return true
+	}
+	return false
+}
+
+func writeDualUseGoodWMDTypesError(w http.ResponseWriter, err error) bool {
+	if errors.Is(err, repositories.ErrDualUseGoodWMDTypeIDsInvalid) {
+		http.Error(w, "Danh sách loại VKHDHL không hợp lệ hoặc có mã bị trùng", http.StatusBadRequest)
+		return true
+	}
+	if errors.Is(err, repositories.ErrDualUseGoodWMDTypeNotFound) {
+		http.Error(w, "Một hoặc nhiều loại VKHDHL không tồn tại hoặc đã bị xóa", http.StatusBadRequest)
+		return true
+	}
+	if errors.Is(err, repositories.ErrDualUseGoodWMDTypeInactive) {
+		http.Error(w, "Không thể liên kết loại VKHDHL đã ngừng sử dụng", http.StatusConflict)
 		return true
 	}
 	return false

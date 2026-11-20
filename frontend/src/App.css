@@ -932,6 +932,77 @@ button {
   margin: 0;
 }
 
+.related-wmd-types {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid #dbe3ee;
+  border-radius: 8px;
+}
+
+.related-wmd-types legend {
+  padding: 0 6px;
+  color: #17263d;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.wmd-selection-count {
+  margin: 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.wmd-type-options {
+  display: grid;
+  max-height: 240px;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.wmd-type-option {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.entry-form .wmd-type-option input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 0;
+  padding: 0;
+  margin: 3px 0 0;
+}
+
+.wmd-type-option span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.wmd-type-option strong,
+.wmd-type-option small {
+  display: block;
+}
+
+.wmd-type-option small {
+  margin-top: 3px;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.related-wmd-type-list {
+  margin: 0 0 8px;
+  padding-left: 22px;
+}
+
 /* Giữ các cột bảng dễ đọc */
 .document-types-table td {
   overflow-wrap: anywhere;

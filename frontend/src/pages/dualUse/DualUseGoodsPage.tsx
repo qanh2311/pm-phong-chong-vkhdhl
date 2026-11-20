@@ -17,7 +17,36 @@ type DualUseGood = {
   description: string | null;
   specifications: string | null;
   is_active: boolean;
+  wmd_type_ids: number[];
 };
+
+type WMDType = {
+  id: number;
+  group_id: number;
+  group_name: string;
+  code: string;
+  name: string;
+  is_active: boolean;
+};
+
+function isWMDType(value: unknown): value is WMDType {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "id" in value &&
+    typeof value.id === "number" &&
+    "group_id" in value &&
+    typeof value.group_id === "number" &&
+    "group_name" in value &&
+    typeof value.group_name === "string" &&
+    "code" in value &&
+    typeof value.code === "string" &&
+    "name" in value &&
+    typeof value.name === "string" &&
+    "is_active" in value &&
+    typeof value.is_active === "boolean"
+  );
+}
 
 type DualUseGroup = {
   id: number;
@@ -73,6 +102,9 @@ export default function DualUseGoodsPage() {
   // Danh sách hàng hóa
   const [goods, setGoods] = useState<DualUseGood[]>([]);
   const [groups, setGroups] = useState<DualUseGroup[]>([]);
+  const [wmdTypes, setWMDTypes] = useState<WMDType[]>([]);
+  const [wmdTypesLoading, setWMDTypesLoading] = useState(true);
+  const [wmdTypesError, setWMDTypesError] = useState("");
 
   // Loading và lỗi
   const [loading, setLoading] = useState(true);
@@ -94,6 +126,8 @@ export default function DualUseGoodsPage() {
   const [form, setForm] = useState<GoodForm>({ ...emptyForm });
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [selectedWMDTypeIDs, setSelectedWMDTypeIDs] = useState<number[]>([]);
+  const [wmdTypeGroupFilter, setWMDTypeGroupFilter] = useState("all");
 
   // Popup xóa
   const [deleteTarget, setDeleteTarget] = useState<DualUseGood | null>(null);
@@ -142,6 +176,54 @@ export default function DualUseGoodsPage() {
 
     void loadGoods();
 
+    return () => controller.abort();
+  }, [refreshKey]);
+
+  // ========================================
+  // 4. GET - DANH SÁCH LOẠI VKHDHL
+  // ========================================
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadWMDTypes() {
+      setWMDTypesLoading(true);
+      setWMDTypesError("");
+
+      try {
+        const response = await fetch("/api/wmd-types", {
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          throw new Error(
+            await apiErrorMessage(response, "Không thể tải danh sách loại VKHDHL"),
+          );
+        }
+
+        const data: unknown = await response.json();
+        if (!Array.isArray(data) || !data.every(isWMDType)) {
+          throw new Error("Dữ liệu loại VKHDHL không hợp lệ");
+        }
+
+        if (!controller.signal.aborted) {
+          setWMDTypes(data);
+        }
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          setWMDTypes([]);
+          setWMDTypesError(
+            err instanceof Error ? err.message : "Có lỗi xảy ra",
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setWMDTypesLoading(false);
+        }
+      }
+    }
+
+    void loadWMDTypes();
     return () => controller.abort();
   }, [refreshKey]);
 
@@ -238,6 +320,36 @@ export default function DualUseGoodsPage() {
         ]
       : []),
   ];
+  const currentWMDTypeIDs = new Set(currentGood?.wmd_type_ids ?? []);
+  const selectedWMDTypeIDSet = new Set(selectedWMDTypeIDs);
+  const wmdTypeGroups = Array.from(
+    new Map(
+      wmdTypes.map((type) => [
+        type.group_id,
+        { id: type.group_id, name: type.group_name },
+      ]),
+    ).values(),
+  ).sort((a, b) => a.name.localeCompare(b.name, "vi"));
+  const availableWMDTypes = wmdTypes.filter(
+    (type) =>
+      type.is_active ||
+      (formMode === "edit" && currentWMDTypeIDs.has(type.id)),
+  );
+  const visibleWMDTypes = availableWMDTypes.filter(
+    (type) =>
+      wmdTypeGroupFilter === "all" ||
+      type.group_id === Number(wmdTypeGroupFilter),
+  );
+  const missingHistoricalWMDTypeIDs =
+    formMode === "edit"
+      ? (currentGood?.wmd_type_ids ?? []).filter(
+          (id) => !wmdTypes.some((type) => type.id === id),
+        )
+      : [];
+  const selectedMissingHistoricalWMDTypeIDs =
+    missingHistoricalWMDTypeIDs.filter((id) =>
+      selectedWMDTypeIDSet.has(id),
+    );
 
   // ========================================
   // 7. MỞ FORM THÊM
@@ -246,6 +358,8 @@ export default function DualUseGoodsPage() {
   function openCreate() {
     setForm({ ...emptyForm });
     setEditingId(null);
+    setSelectedWMDTypeIDs([]);
+    setWMDTypeGroupFilter("all");
     setFormError("");
     setFormMode("create");
   }
@@ -269,6 +383,10 @@ export default function DualUseGoodsPage() {
     });
 
     setEditingId(item.id);
+    setSelectedWMDTypeIDs(
+      Array.from(new Set(item.wmd_type_ids ?? [])),
+    );
+    setWMDTypeGroupFilter("all");
     setFormError("");
     setFormMode("edit");
   }
@@ -283,6 +401,8 @@ export default function DualUseGoodsPage() {
     setFormMode(null);
     setEditingId(null);
     setFormError("");
+    setSelectedWMDTypeIDs([]);
+    setWMDTypeGroupFilter("all");
   }
 
   // ========================================
@@ -325,6 +445,7 @@ export default function DualUseGoodsPage() {
       description: form.description.trim(),
       specifications: form.specifications.trim(),
       is_active: form.is_active,
+      wmd_type_ids: selectedWMDTypeIDs,
     };
 
     const isEditing = formMode === "edit";
@@ -543,6 +664,7 @@ export default function DualUseGoodsPage() {
                     <th>Mã hàng hóa</th>
                     <th>Tên hàng hóa</th>
                     <th>Nhóm</th>
+                    <th>Loại VKHDHL liên quan</th>
                     <th>Mã HS</th>
                     <th>Trạng thái</th>
                     <th>Thao tác</th>
@@ -561,6 +683,10 @@ export default function DualUseGoodsPage() {
                           ?.name ??
                           item.group_name ??
                           "—"}
+                      </td>
+
+                      <td data-label="Loại VKHDHL liên quan">
+                        {item.wmd_type_ids?.length ?? 0}
                       </td>
 
                       <td data-label="Mã HS">{item.hs_code || "—"}</td>
@@ -772,6 +898,104 @@ export default function DualUseGoodsPage() {
               />
             </label>
 
+            <fieldset className="related-wmd-types">
+              <legend>Loại VKHDHL liên quan</legend>
+              <label className="filter-field">
+                Nhóm phân loại VKHDHL
+                <select
+                  value={wmdTypeGroupFilter}
+                  onChange={(event) =>
+                    setWMDTypeGroupFilter(event.target.value)
+                  }
+                >
+                  <option value="all">Tất cả nhóm</option>
+                  {wmdTypeGroups.map((group) => (
+                    <option key={group.id} value={group.id}>
+                      {group.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <p className="wmd-selection-count">
+                Đã chọn: {selectedWMDTypeIDs.length}
+              </p>
+
+              {wmdTypesError && (
+                <p className="error-message" role="alert">
+                  {wmdTypesError}
+                </p>
+              )}
+              {wmdTypesLoading && <p>Đang tải loại VKHDHL...</p>}
+
+              <div className="wmd-type-options">
+                {visibleWMDTypes.map((type) => {
+                  const linkedBeforeEdit = currentWMDTypeIDs.has(type.id);
+                  const checked = selectedWMDTypeIDSet.has(type.id);
+
+                  return (
+                    <label className="wmd-type-option" key={type.id}>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        disabled={
+                          saving || (!type.is_active && !linkedBeforeEdit)
+                        }
+                        onChange={(event) =>
+                          setSelectedWMDTypeIDs((current) =>
+                            event.target.checked
+                              ? current.includes(type.id)
+                                ? current
+                                : [...current, type.id]
+                              : current.filter((id) => id !== type.id),
+                          )
+                        }
+                      />
+                      <span>
+                        <strong>
+                          {type.code} — {type.name}
+                        </strong>
+                        <small>
+                          {type.group_name}
+                          {!type.is_active
+                            ? " · Ngừng sử dụng (liên kết lịch sử)"
+                            : ""}
+                        </small>
+                      </span>
+                    </label>
+                  );
+                })}
+
+                {selectedMissingHistoricalWMDTypeIDs.map((id) => (
+                  <label className="wmd-type-option" key={id}>
+                    <input
+                      type="checkbox"
+                      checked
+                      disabled={saving}
+                      onChange={() =>
+                        setSelectedWMDTypeIDs((current) =>
+                          current.filter((selectedID) => selectedID !== id),
+                        )
+                      }
+                    />
+                    <span>
+                      <strong>Loại VKHDHL #{id}</strong>
+                      <small>Không còn trong danh sách loại VKHDHL</small>
+                    </span>
+                  </label>
+                ))}
+
+                {!wmdTypesLoading &&
+                  !wmdTypesError &&
+                  visibleWMDTypes.length === 0 &&
+                  selectedMissingHistoricalWMDTypeIDs.length === 0 && (
+                    <p className="empty-message">
+                      Không có loại VKHDHL trong nhóm này.
+                    </p>
+                  )}
+              </div>
+            </fieldset>
+
             {/* Trạng thái */}
             <label className="filter-field">
               Trạng thái *
@@ -928,6 +1152,28 @@ export default function DualUseGoodsPage() {
             <p>
               <strong>Thông số kỹ thuật:</strong> {detail.specifications || "—"}
             </p>
+
+            <p>
+              <strong>Loại VKHDHL liên quan:</strong>
+            </p>
+            {(detail.wmd_type_ids ?? []).length > 0 ? (
+              <ul className="related-wmd-type-list">
+                {detail.wmd_type_ids.map((id) => {
+                  const type = wmdTypes.find((item) => item.id === id);
+                  return (
+                    <li key={id}>
+                      {type
+                        ? `${type.code} — ${type.name}${
+                            type.is_active ? "" : " (ngừng sử dụng)"
+                          }`
+                        : `Loại VKHDHL #${id} (không còn trong danh mục)`}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p>Chưa có loại VKHDHL liên quan.</p>
+            )}
 
             <p>
               <strong>Trạng thái:</strong>{" "}
