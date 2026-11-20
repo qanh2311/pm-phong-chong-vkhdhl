@@ -56,6 +56,17 @@ WHERE id = $1
   AND deleted_at IS NULL
 FOR UPDATE;
 
+-- name: CountWMDTypeReferences :one
+SELECT (
+    (SELECT count(*) FROM document_wmd_type AS dwt WHERE dwt.wmd_type_id = $1) +
+    (SELECT count(*) FROM dual_use_good_wmd_type AS duw WHERE duw.wmd_type_id = $1)
+)::bigint;
+
+-- name: DeleteWMDType :execrows
+DELETE FROM wmd_type
+WHERE id = $1
+  AND deleted_at IS NULL;
+
 -- ==========================================
 -- UC2: CẬP NHẬT LOẠI VKHDHL
 -- ==========================================

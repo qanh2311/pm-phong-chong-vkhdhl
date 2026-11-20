@@ -339,3 +339,49 @@ func writeWMDGroupUpdateError(w http.ResponseWriter, err error) bool {
 	}
 	return false
 }
+
+func (h *WMDGroupHandler) Delete(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		http.Error(w, "ID nhóm không hợp lệ", http.StatusBadRequest)
+		return
+	}
+
+	rows, err := h.repo.Delete(r.Context(), id)
+	if err != nil {
+		if writeWMDGroupDeleteError(w, err) {
+			return
+		}
+
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+			http.Error(w, "Nhóm đang có loại VKHDHL liên kết, không thể xóa", http.StatusConflict)
+			return
+		}
+
+		log.Printf("DeleteWMDGroup: %v", err)
+		http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
+		return
+	}
+	if rows == 0 {
+		http.Error(w, "Không tìm thấy nhóm", http.StatusNotFound)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func writeWMDGroupDeleteError(w http.ResponseWriter, err error) bool {
+	if errors.Is(err, pgx.ErrNoRows) {
+		http.Error(w, "Không tìm thấy nhóm", http.StatusNotFound)
+		return true
+	}
+	if errors.Is(err, repositories.ErrWMDGroupHasTypes) {
+		http.Error(w, "Nhóm đang có loại VKHDHL liên kết, không thể xóa", http.StatusConflict)
+		return true
+	}
+	return false
+}

@@ -5,6 +5,7 @@ import (
 
 	"example.com/pm-phong-chong-vkhdhl/backend/internal/db"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -100,4 +101,40 @@ func (repo *WMDGroupRepository) Update(
 		return db.WmdGroup{}, err
 	}
 	return group, nil
+}
+
+func (repo *WMDGroupRepository) Delete(
+	ctx context.Context,
+	id int64,
+) (int64, error) {
+	tx, err := repo.pool.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback(ctx)
+
+	queries := repo.queries.WithTx(tx)
+	if _, err := queries.GetWMDGroupForUpdate(ctx, id); err != nil {
+		return 0, err
+	}
+
+	typeCount, err := queries.CountWMDTypes(ctx, id)
+	if err != nil {
+		return 0, err
+	}
+	if typeCount > 0 {
+		return 0, ErrWMDGroupHasTypes
+	}
+
+	rows, err := queries.DeleteWMDGroup(ctx, id)
+	if err != nil {
+		return 0, err
+	}
+	if rows == 0 {
+		return 0, pgx.ErrNoRows
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, err
+	}
+	return rows, nil
 }

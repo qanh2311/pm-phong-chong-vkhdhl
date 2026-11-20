@@ -45,6 +45,9 @@ export default function WMDGroupsPage() {
 
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<WMDGroup | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
   // ==========================================
   // 3. GET - TẢI DANH SÁCH TỪ BACKEND
@@ -199,6 +202,33 @@ export default function WMDGroupsPage() {
     }
   }
 
+  async function deleteGroup() {
+    if (!deleteTarget || deleting) return;
+
+    setDeleting(true);
+    setDeleteError("");
+
+    try {
+      const response = await fetch(`/api/wmd-groups/${deleteTarget.id}`, {
+        method: "DELETE",
+      });
+
+      if (!response.ok) {
+        throw new Error(
+          await apiErrorMessage(response, "Không thể xóa nhóm phân loại"),
+        );
+      }
+
+      setDeleteTarget(null);
+      setNotice("Xóa nhóm phân loại thành công.");
+      setRefreshKey((value) => value + 1);
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : "Có lỗi xảy ra");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   // ==========================================
   // 8. GIAO DIỆN TRANG DANH SÁCH
   // ==========================================
@@ -288,13 +318,28 @@ export default function WMDGroupsPage() {
                     <td>{item.sort_order}</td>
                     <td>{item.is_active ? "Đang sử dụng" : "Ngừng sử dụng"}</td>
                     <td>
-                      <button
-                        type="button"
-                        className="table-action"
-                        onClick={() => openEdit(item)}
-                      >
-                        Sửa
-                      </button>
+                      <div className="file-actions">
+                        <button
+                          type="button"
+                          className="table-action"
+                          disabled={saving || deleting}
+                          onClick={() => openEdit(item)}
+                        >
+                          Sửa
+                        </button>
+                        <button
+                          type="button"
+                          className="delete-file-btn"
+                          disabled={saving || deleting}
+                          onClick={() => {
+                            setDeleteTarget(item);
+                            setDeleteError("");
+                            setNotice("");
+                          }}
+                        >
+                          Xóa
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -392,6 +437,49 @@ export default function WMDGroupsPage() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {deleteTarget && (
+        <div className="modal-overlay">
+          <div
+            className="entry-form"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-wmd-group-title"
+          >
+            <h3 id="delete-wmd-group-title">Xác nhận xóa nhóm</h3>
+            <p>
+              Bạn có chắc chắn muốn xóa nhóm{" "}
+              <strong>{deleteTarget.name}</strong> không?
+            </p>
+            <p style={{ color: "#dc2626", fontSize: 13 }}>
+              Nhóm sẽ bị xóa vĩnh viễn và không thể khôi phục.
+            </p>
+            {deleteError && (
+              <p className="error-message" role="alert">
+                {deleteError}
+              </p>
+            )}
+            <div className="form-actions">
+              <button
+                type="button"
+                className="refresh-btn secondary-btn"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                className="delete-file-btn"
+                disabled={deleting}
+                onClick={() => void deleteGroup()}
+              >
+                {deleting ? "Đang xóa..." : "Xóa vĩnh viễn"}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </section>

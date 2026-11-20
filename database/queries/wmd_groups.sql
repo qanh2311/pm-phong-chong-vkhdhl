@@ -41,6 +41,11 @@ WHERE group_id = $1
   AND is_active = TRUE
   AND deleted_at IS NULL;
 
+-- name: CountWMDTypes :one
+SELECT count(*)::bigint
+FROM wmd_type
+WHERE group_id = $1;
+
 -- ==========================================
 -- UC1: THÊM NHÓM PHÂN LOẠI VKHDHL
 -- ==========================================
@@ -71,6 +76,10 @@ RETURNING
     updated_at,
     deleted_at;
 
+-- name: DeleteWMDGroup :execrows
+DELETE FROM wmd_group
+WHERE id = $1
+  AND deleted_at IS NULL;
 
 
 -- ==========================================

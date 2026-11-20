@@ -103,6 +103,34 @@ func TestBusinessErrorResponses(t *testing.T) {
 			status:  http.StatusConflict,
 			message: "đang hoạt động",
 		},
+		{
+			name:    "missing WMD group on delete",
+			write:   writeWMDGroupDeleteError,
+			err:     pgx.ErrNoRows,
+			status:  http.StatusNotFound,
+			message: "Không tìm thấy nhóm",
+		},
+		{
+			name:    "types prevent WMD group deletion",
+			write:   writeWMDGroupDeleteError,
+			err:     repositories.ErrWMDGroupHasTypes,
+			status:  http.StatusConflict,
+			message: "đang có loại VKHDHL",
+		},
+		{
+			name:    "missing WMD type on delete",
+			write:   writeWMDTypeDeleteError,
+			err:     pgx.ErrNoRows,
+			status:  http.StatusNotFound,
+			message: "Không tìm thấy loại VKHDHL",
+		},
+		{
+			name:    "references prevent WMD type deletion",
+			write:   writeWMDTypeDeleteError,
+			err:     repositories.ErrWMDTypeHasReferences,
+			status:  http.StatusConflict,
+			message: "đang được tài liệu hoặc hàng hóa sử dụng",
+		},
 	}
 
 	for _, tt := range tests {

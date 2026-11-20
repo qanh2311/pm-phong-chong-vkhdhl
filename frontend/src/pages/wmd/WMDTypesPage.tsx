@@ -83,6 +83,9 @@ export default function WMDTypesPage() {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
   const [viewingItem, setViewingItem] = useState<WMDType | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<WMDType | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [deleteError, setDeleteError] = useState("");
 
   // 3. GET danh sách loại và nhóm VKHDHL.
   useEffect(() => {
@@ -190,6 +193,32 @@ export default function WMDTypesPage() {
     setEditor(item.id);
     setFormError("");
     setNotice("");
+  }
+
+  async function deleteType() {
+    if (!deleteTarget || deletingId !== null) return;
+
+    setDeletingId(deleteTarget.id);
+    setDeleteError("");
+
+    try {
+      const response = await fetch(`/api/wmd-types/${deleteTarget.id}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) {
+        throw new Error(
+          await apiErrorMessage(response, "Không thể xóa loại VKHDHL"),
+        );
+      }
+
+      setDeleteTarget(null);
+      setNotice("Xóa loại VKHDHL thành công.");
+      setRefreshKey((key) => key + 1);
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : "Có lỗi xảy ra");
+    } finally {
+      setDeletingId(null);
+    }
   }
 
   // 5. Chung một form cho POST (thêm) và PUT (sửa).
@@ -351,10 +380,22 @@ export default function WMDTypesPage() {
                           <button
                             className="table-action"
                             type="button"
-                            disabled={saving}
+                            disabled={saving || deletingId !== null}
                             onClick={() => openEdit(item)}
                           >
                             Sửa
+                          </button>
+                          <button
+                            className="delete-file-btn"
+                            type="button"
+                            disabled={saving || deletingId !== null}
+                            onClick={() => {
+                              setDeleteTarget(item);
+                              setDeleteError("");
+                              setNotice("");
+                            }}
+                          >
+                            Xóa
                           </button>
                         </div>
                       </td>
@@ -514,6 +555,49 @@ export default function WMDTypesPage() {
                 onClick={() => setViewingItem(null)}
               >
                 Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {deleteTarget && (
+        <div className="modal-overlay">
+          <div
+            className="entry-form wmd-type-form"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-wmd-type-title"
+          >
+            <h3 id="delete-wmd-type-title">Xác nhận xóa loại VKHDHL</h3>
+            <p>
+              Bạn có chắc chắn muốn xóa loại{" "}
+              <strong>{deleteTarget.name}</strong> ({deleteTarget.code}) không?
+            </p>
+            <p style={{ color: "#dc2626", fontSize: 13 }}>
+              Loại VKHDHL sẽ bị xóa vĩnh viễn và không thể khôi phục.
+            </p>
+            {deleteError && (
+              <p className="error-message" role="alert">
+                {deleteError}
+              </p>
+            )}
+            <div className="form-actions">
+              <button
+                type="button"
+                className="refresh-btn secondary-btn"
+                disabled={deletingId !== null}
+                onClick={() => setDeleteTarget(null)}
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                className="delete-file-btn"
+                disabled={deletingId !== null}
+                onClick={() => void deleteType()}
+              >
+                {deletingId !== null ? "Đang xóa..." : "Xóa vĩnh viễn"}
               </button>
             </div>
           </div>

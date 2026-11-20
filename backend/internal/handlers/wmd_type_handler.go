@@ -534,3 +534,49 @@ func writeWMDTypeUpdateGroupError(w http.ResponseWriter, err error) bool {
 	}
 	return false
 }
+
+func (h *WMDTypeHandler) Delete(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		http.Error(w, "ID loại VKHDHL không hợp lệ", http.StatusBadRequest)
+		return
+	}
+
+	rows, err := h.repo.Delete(r.Context(), id)
+	if err != nil {
+		if writeWMDTypeDeleteError(w, err) {
+			return
+		}
+
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+			http.Error(w, "Loại VKHDHL đang được tài liệu hoặc hàng hóa sử dụng, không thể xóa", http.StatusConflict)
+			return
+		}
+
+		log.Printf("DeleteWMDType: %v", err)
+		http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
+		return
+	}
+	if rows == 0 {
+		http.Error(w, "Không tìm thấy loại VKHDHL", http.StatusNotFound)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func writeWMDTypeDeleteError(w http.ResponseWriter, err error) bool {
+	if errors.Is(err, pgx.ErrNoRows) {
+		http.Error(w, "Không tìm thấy loại VKHDHL", http.StatusNotFound)
+		return true
+	}
+	if errors.Is(err, repositories.ErrWMDTypeHasReferences) {
+		http.Error(w, "Loại VKHDHL đang được tài liệu hoặc hàng hóa sử dụng, không thể xóa", http.StatusConflict)
+		return true
+	}
+	return false
+}

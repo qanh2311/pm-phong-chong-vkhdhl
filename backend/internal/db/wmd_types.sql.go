@@ -11,6 +11,20 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countWMDTypeReferences = `-- name: CountWMDTypeReferences :one
+SELECT (
+    (SELECT count(*) FROM document_wmd_type AS dwt WHERE dwt.wmd_type_id = $1) +
+    (SELECT count(*) FROM dual_use_good_wmd_type AS duw WHERE duw.wmd_type_id = $1)
+)::bigint
+`
+
+func (q *Queries) CountWMDTypeReferences(ctx context.Context, wmdTypeID int64) (int64, error) {
+	row := q.db.QueryRow(ctx, countWMDTypeReferences, wmdTypeID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createWMDType = `-- name: CreateWMDType :one
 
 INSERT INTO wmd_type (
@@ -72,6 +86,20 @@ func (q *Queries) CreateWMDType(ctx context.Context, arg CreateWMDTypeParams) (W
 		&i.DeletedAt,
 	)
 	return i, err
+}
+
+const deleteWMDType = `-- name: DeleteWMDType :execrows
+DELETE FROM wmd_type
+WHERE id = $1
+  AND deleted_at IS NULL
+`
+
+func (q *Queries) DeleteWMDType(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteWMDType, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const getWMDTypeForUpdate = `-- name: GetWMDTypeForUpdate :one

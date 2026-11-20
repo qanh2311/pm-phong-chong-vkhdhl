@@ -111,3 +111,39 @@ func (repo *WMDTypeRepository) Update(
 	}
 	return updated, nil
 }
+
+func (repo *WMDTypeRepository) Delete(
+	ctx context.Context,
+	id int64,
+) (int64, error) {
+	tx, err := repo.pool.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback(ctx)
+
+	queries := repo.queries.WithTx(tx)
+	if _, err := queries.GetWMDTypeForUpdate(ctx, id); err != nil {
+		return 0, err
+	}
+
+	references, err := queries.CountWMDTypeReferences(ctx, id)
+	if err != nil {
+		return 0, err
+	}
+	if references > 0 {
+		return 0, ErrWMDTypeHasReferences
+	}
+
+	rows, err := queries.DeleteWMDType(ctx, id)
+	if err != nil {
+		return 0, err
+	}
+	if rows == 0 {
+		return 0, pgx.ErrNoRows
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, err
+	}
+	return rows, nil
+}

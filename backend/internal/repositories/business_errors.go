@@ -11,4 +11,6 @@ var (
 	ErrWMDGroupNotFound           = errors.New("WMD group not found")
 	ErrWMDGroupInactive           = errors.New("WMD group is inactive")
 	ErrWMDGroupHasActiveTypes     = errors.New("WMD group has active types")
+	ErrWMDGroupHasTypes           = errors.New("WMD group has types")
+	ErrWMDTypeHasReferences       = errors.New("WMD type has references")
 )

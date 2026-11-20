@@ -207,6 +207,10 @@ func main() {
 		"PUT /api/wmd-groups/{id}",
 		wmdGroupHandler.Update,
 	)
+	mux.HandleFunc(
+		"DELETE /api/wmd-groups/{id}",
+		wmdGroupHandler.Delete,
+	)
 
 	// =====================================
 	// API UC2 - QUẢN LÝ LOẠI VKHDHL
@@ -228,6 +232,10 @@ func main() {
 	mux.HandleFunc(
 		"PUT /api/wmd-types/{id}",
 		wmdTypeHandler.Update,
+	)
+	mux.HandleFunc(
+		"DELETE /api/wmd-types/{id}",
+		wmdTypeHandler.Delete,
 	)
 	// =====================================
 	// UC5 - QUẢN LÝ NHÓM HÀNG HÓA LƯỠNG DỤNG
