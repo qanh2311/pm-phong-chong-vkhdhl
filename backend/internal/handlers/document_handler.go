@@ -126,6 +126,10 @@ func (h *DocumentHandler) Create(
 	created, err := h.repo.Create(r.Context(), input)
 
 	if err != nil {
+		// Kiểm tra lỗi liên kết VKHDHL
+		if writeDocumentWMDTypeError(w, err) {
+			return
+		}
 		var pgErr *pgconn.PgError
 
 		// FK không tồn tại, ví dụ document_type_id sai.
@@ -225,6 +229,10 @@ func (h *DocumentHandler) Update(
 	// 4. Gọi Repository cập nhật PostgreSQL.
 	updated, err := h.repo.Update(r.Context(), id, input)
 
+	// Kiểm tra lỗi liên kết loại VKHDHL
+	if writeDocumentWMDTypeError(w, err) {
+		return
+	}
 	// Không tìm thấy hồ sơ.
 	if errors.Is(err, pgx.ErrNoRows) {
 		http.Error(w, "Không tìm thấy tài liệu", http.StatusNotFound)
@@ -365,4 +373,37 @@ func writeJSONDecodeError(w http.ResponseWriter, err error) {
 func isRequestTooLarge(err error) bool {
 	var maxBytesError *http.MaxBytesError
 	return errors.As(err, &maxBytesError)
+}
+
+
+func writeDocumentWMDTypeError(
+	w http.ResponseWriter,
+	err error,
+) bool {
+	switch {
+	case errors.Is(err, repositories.ErrDocumentWMDTypeIDsInvalid):
+		http.Error(
+			w,
+			"Danh sách loại VKHDHL không hợp lệ",
+			http.StatusBadRequest,
+		)
+
+	case errors.Is(err, repositories.ErrDocumentWMDTypeNotFound):
+		http.Error(
+			w,
+			"Loại VKHDHL không tồn tại",
+			http.StatusBadRequest,
+		)
+
+	case errors.Is(err, repositories.ErrDocumentWMDTypeInactive):
+		http.Error(
+			w,
+			"Loại VKHDHL đã ngừng sử dụng, không thể liên kết với tài liệu",
+			http.StatusConflict,
+		)
+
+	default:
+		return false
+	}
+	return true
 }

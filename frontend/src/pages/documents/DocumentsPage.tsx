@@ -16,6 +16,14 @@ type Document = {
   document_type_id: number;
   title: string;
   description: string | null;
+  wmd_type_ids: number[];
+};
+
+type WMDType = {
+  id: number;
+  code: string;
+  name: string;
+  is_active: boolean;
 };
 
 // Thông tin file đã lưu trên server; dùng để hiển thị trong form Sửa.
@@ -38,6 +46,10 @@ export default function DocumentsPage() {
   // ==========================================
   const [documents, setDocuments] = useState<Document[]>([]);
   const [types, setTypes] = useState<DocumentType[]>([]);
+  const [wmdTypes, setWmdTypes] = useState<WMDType[]>([]);
+  const [wmdTypesLoading, setWmdTypesLoading] = useState(true);
+  const [wmdTypesError, setWmdTypesError] = useState("");
+  const [selectedWMDTypeIDs, setSelectedWMDTypeIDs] = useState<number[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -105,8 +117,10 @@ export default function DocumentsPage() {
 
         if (!documentsResponse.ok) {
           const message =
-            documentsResponse.headers.get("content-type")?.split(";")[0].trim() ===
-            "text/plain"
+            documentsResponse.headers
+              .get("content-type")
+              ?.split(";")[0]
+              .trim() === "text/plain"
               ? (await documentsResponse.text()).trim()
               : "";
           throw new Error(message || "Không thể tải danh sách tài liệu.");
@@ -173,7 +187,9 @@ export default function DocumentsPage() {
             "text/plain"
               ? (await response.text()).trim()
               : "";
-          throw new Error(message || "Không thể lấy danh sách file đã đính kèm.");
+          throw new Error(
+            message || "Không thể lấy danh sách file đã đính kèm.",
+          );
         }
 
         const data: unknown = await response.json();
@@ -200,6 +216,52 @@ export default function DocumentsPage() {
     return () => controller.abort();
   }, [formOpen, formMode, editingId]);
 
+  // GET - Lấy danh sách loại VKHDHL.
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadWMDTypes() {
+      setWmdTypesLoading(true);
+      setWmdTypesError("");
+
+      try {
+        const response = await fetch("/api/wmd-types", {
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          throw new Error("Không thể tải danh sách loại VKHDHL");
+        }
+
+        const data: unknown = await response.json();
+
+        if (data !== null && !Array.isArray(data)) {
+          throw new Error("Dữ liệu loại VKHDHL không hợp lệ");
+        }
+
+        if (!controller.signal.aborted) {
+          setWmdTypes((data ?? []) as WMDType[]);
+        }
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          setWmdTypesError(
+            err instanceof Error
+              ? err.message
+              : "Không thể tải danh sách loại VKHDHL",
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setWmdTypesLoading(false);
+        }
+      }
+    }
+
+    void loadWMDTypes();
+
+    return () => controller.abort();
+  }, [refreshKey]);
+
   // ==========================================
   // 6. MỞ / ĐÓNG FORM THÊM VÀ SỬA
   // ==========================================
@@ -210,6 +272,7 @@ export default function DocumentsPage() {
     setTypeId("");
     setTitle("");
     setDescription("");
+    setSelectedWMDTypeIDs([]);
     setFilesToUpload([]);
     setExistingFiles([]);
     setExistingFilesError("");
@@ -227,6 +290,7 @@ export default function DocumentsPage() {
     setTypeId(String(item.document_type_id));
     setTitle(item.title);
     setDescription(item.description ?? "");
+    setSelectedWMDTypeIDs(item.wmd_type_ids ?? []);
     setFilesToUpload([]); // Không tự chọn lại file từ máy.
     setExistingFiles([]); // Danh sách file cũ sẽ được GET từ API.
     setExistingFilesError("");
@@ -235,6 +299,14 @@ export default function DocumentsPage() {
     setFormError("");
     setNotice("");
     setFormOpen(true);
+  }
+
+  function toggleWMDType(typeID: number) {
+    setSelectedWMDTypeIDs((current) =>
+      current.includes(typeID)
+        ? current.filter((id) => id !== typeID)
+        : [...current, typeID],
+    );
   }
 
   function closeForm() {
@@ -325,6 +397,15 @@ export default function DocumentsPage() {
     if (saving) return;
 
     setFormError("");
+
+    // Tránh gửi mảng rỗng khi danh sách VKHDHL chưa tải xong.
+    if (!metadataSaved && (wmdTypesLoading || wmdTypesError)) {
+      setFormError(
+        wmdTypesError || "Đang tải danh sách loại VKHDHL, vui lòng thử lại",
+      );
+      return;
+    }
+
     const cleanTitle = title.trim();
     const cleanDescription = description.trim();
     const selectedTypeId = Number(typeId);
@@ -347,6 +428,7 @@ export default function DocumentsPage() {
               document_type_id: selectedTypeId,
               title: cleanTitle,
               description: cleanDescription,
+              wmd_type_ids: selectedWMDTypeIDs,
             }),
           },
         );
@@ -528,6 +610,115 @@ export default function DocumentsPage() {
           onChange={(event) => setDescription(event.target.value)}
         />
 
+        {/* CÁC LOẠI VKHDHL LIÊN QUAN */}
+        <fieldset
+          style={{
+            border: "1px solid #d5dfeb",
+            borderRadius: 8,
+            padding: 12,
+            margin: "12px 0",
+            minWidth: 0,
+          }}
+        >
+          <legend style={{ fontWeight: 600, padding: "0 6px" }}>
+            Loại VKHDHL liên quan
+          </legend>
+
+          {wmdTypesLoading && (
+            <p className="record-count">Đang tải danh sách...</p>
+          )}
+
+          {wmdTypesError && (
+            <p className="error-message" role="alert">
+              {wmdTypesError}
+            </p>
+          )}
+
+          {!wmdTypesLoading && !wmdTypesError && (
+            <>
+              {wmdTypes.length === 0 && (
+                <p className="record-count">Chưa có loại VKHDHL nào.</p>
+              )}
+
+              <div
+                style={{
+                  display: "grid",
+                  gap: 10,
+                  maxHeight: 180,
+                  overflowY: "auto",
+                }}
+              >
+                {wmdTypes
+                  .filter(
+                    (item) =>
+                      item.is_active || selectedWMDTypeIDs.includes(item.id),
+                  )
+                  .map((item) => {
+                    const checked = selectedWMDTypeIDs.includes(item.id);
+
+                    return (
+                      <label
+                        key={item.id}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 10,
+                          cursor: "pointer",
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          disabled={
+                            saving ||
+                            metadataSaved ||
+                            (!item.is_active && !checked)
+                          }
+                          onChange={() => toggleWMDType(item.id)}
+                        />
+
+                        <span>
+                          {item.name} ({item.code})
+                          {!item.is_active && (
+                            <span style={{ color: "#d97706" }}>
+                              {" "}
+                              — Đã ngừng sử dụng
+                            </span>
+                          )}
+                        </span>
+                      </label>
+                    );
+                  })}
+
+                {selectedWMDTypeIDs
+                  .filter((id) => !wmdTypes.some((item) => item.id === id))
+                  .map((id) => (
+                    <label
+                      key={id}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 10,
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked
+                        disabled={saving || metadataSaved}
+                        onChange={() => toggleWMDType(id)}
+                      />
+                      <span>Loại #{id} — Không còn trong danh sách</span>
+                    </label>
+                  ))}
+              </div>
+            </>
+          )}
+
+          <p className="record-count" style={{ marginTop: 10 }}>
+            Đã chọn: {selectedWMDTypeIDs.length} loại VKHDHL
+          </p>
+        </fieldset>
+
         {/* FILE CŨ: chỉ hiển thị tên và nút Xóa, không có Xem/Tải xuống. */}
         {formMode === "edit" && (
           <div className="detail-info">
@@ -688,6 +879,7 @@ export default function DocumentsPage() {
           key={`${selectedDocument.id}-${detailVersion}`}
           document={selectedDocument}
           typeName={typeName(selectedDocument.document_type_id)}
+          wmdTypes={wmdTypes}
           onBack={() => setSelectedDocument(null)}
           onEdit={() => openEdit(selectedDocument)}
         />

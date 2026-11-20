@@ -6,6 +6,14 @@ type Document = {
   document_type_id: number;
   title: string;
   description: string | null;
+  wmd_type_ids: number[];
+};
+
+type WMDType = {
+  id: number;
+  code: string;
+  name: string;
+  is_active: boolean;
 };
 
 type DocumentFile = {
@@ -21,6 +29,7 @@ type DocumentFile = {
 type Props = {
   document: Document;
   typeName: string;
+  wmdTypes: WMDType[];
   onBack: () => void;
   onEdit: () => void; // Mở popup sửa thông tin tài liệu
 };
@@ -28,6 +37,7 @@ type Props = {
 export default function DocumentDetailPage({
   document,
   typeName,
+  wmdTypes,
   onBack,
   onEdit, // Nhận hàm sửa từ DocumentsPage
 }: Props) {
@@ -149,6 +159,34 @@ export default function DocumentDetailPage({
         <p>
           <strong>Mô tả:</strong> {document.description || "Chưa có mô tả"}
         </p>
+
+        <div style={{ marginTop: 12 }}>
+          <strong>Loại VKHDHL liên quan:</strong>
+
+          {(document.wmd_type_ids ?? []).length === 0 ? (
+            <p className="record-count">Chưa liên kết loại VKHDHL nào.</p>
+          ) : (
+            <ul style={{ marginTop: 8, paddingLeft: 24 }}>
+              {(document.wmd_type_ids ?? []).map((typeID) => {
+                const relatedType = wmdTypes.find((item) => item.id === typeID);
+
+                return (
+                  <li key={typeID}>
+                    {relatedType
+                      ? `${relatedType.name} (${relatedType.code})`
+                      : `Loại #${typeID} (không có trong danh sách)`}
+                    {relatedType && !relatedType.is_active && (
+                      <span style={{ color: "#b45309" }}>
+                        {" "}
+                        — Đã ngừng sử dụng
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
       </div>
 
       <div className="types-header">
@@ -168,7 +206,11 @@ export default function DocumentDetailPage({
 
       {loading && <p>Đang tải danh sách file...</p>}
       {error && <p className="error-message">{error}</p>}
-      {notice && <p className="success-message" role="status">{notice}</p>}
+      {notice && (
+        <p className="success-message" role="status">
+          {notice}
+        </p>
+      )}
 
       {!loading && !error && (
         <>
