@@ -18,6 +18,28 @@ FROM wmd_group
 WHERE deleted_at IS NULL
 ORDER BY sort_order ASC, id ASC;
 
+-- name: GetWMDGroupForUpdate :one
+SELECT
+    id,
+    code,
+    name,
+    description,
+    sort_order,
+    is_active,
+    created_at,
+    updated_at,
+    deleted_at
+FROM wmd_group
+WHERE id = $1
+  AND deleted_at IS NULL
+FOR UPDATE;
+
+-- name: CountActiveWMDTypes :one
+SELECT count(*)::bigint
+FROM wmd_type
+WHERE group_id = $1
+  AND is_active = TRUE
+  AND deleted_at IS NULL;
 
 -- ==========================================
 -- UC1: THÊM NHÓM PHÂN LOẠI VKHDHL

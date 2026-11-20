@@ -53,7 +53,8 @@ func (q *Queries) CreateDocument(ctx context.Context, arg CreateDocumentParams) 
 const listDocuments = `-- name: ListDocuments :many
 SELECT id, document_type_id, title, description
 FROM documents
-WHERE (
+WHERE deleted_at IS NULL
+AND (
     $1::text = ''
     OR title ILIKE '%' || $1::text || '%'
     OR COALESCE(description, '') ILIKE '%' || $1::text || '%'

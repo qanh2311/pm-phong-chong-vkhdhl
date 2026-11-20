@@ -22,9 +22,16 @@ type CreateDocumentTypeParams struct {
 	Description pgtype.Text `json:"description"`
 }
 
-func (q *Queries) CreateDocumentType(ctx context.Context, arg CreateDocumentTypeParams) (DocumentType, error) {
+type CreateDocumentTypeRow struct {
+	ID          int64              `json:"id"`
+	Name        string             `json:"name"`
+	Description pgtype.Text        `json:"description"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) CreateDocumentType(ctx context.Context, arg CreateDocumentTypeParams) (CreateDocumentTypeRow, error) {
 	row := q.db.QueryRow(ctx, createDocumentType, arg.Name, arg.Description)
-	var i DocumentType
+	var i CreateDocumentTypeRow
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
@@ -37,21 +44,31 @@ func (q *Queries) CreateDocumentType(ctx context.Context, arg CreateDocumentType
 const listDocumentTypes = `-- name: ListDocumentTypes :many
 SELECT id, name, description, created_at
 FROM document_types
-WHERE $1::text = ''
-   OR name ILIKE '%' || $1::text || '%'
-   OR COALESCE(description, '') ILIKE '%' || $1::text || '%'
+WHERE deleted_at IS NULL
+  AND (
+      $1::text = ''
+      OR name ILIKE '%' || $1::text || '%'
+      OR COALESCE(description, '') ILIKE '%' || $1::text || '%'
+  )
 ORDER BY name ASC, id ASC
 `
 
-func (q *Queries) ListDocumentTypes(ctx context.Context, search string) ([]DocumentType, error) {
+type ListDocumentTypesRow struct {
+	ID          int64              `json:"id"`
+	Name        string             `json:"name"`
+	Description pgtype.Text        `json:"description"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) ListDocumentTypes(ctx context.Context, search string) ([]ListDocumentTypesRow, error) {
 	rows, err := q.db.Query(ctx, listDocumentTypes, search)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []DocumentType{}
+	items := []ListDocumentTypesRow{}
 	for rows.Next() {
-		var i DocumentType
+		var i ListDocumentTypesRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
@@ -74,6 +91,7 @@ SET
     name = $1,
     description = $2
 WHERE id = $3
+  AND deleted_at IS NULL
 RETURNING
     id,
     name,
@@ -87,9 +105,16 @@ type UpdateDocumentTypeParams struct {
 	ID          int64       `json:"id"`
 }
 
-func (q *Queries) UpdateDocumentType(ctx context.Context, arg UpdateDocumentTypeParams) (DocumentType, error) {
+type UpdateDocumentTypeRow struct {
+	ID          int64              `json:"id"`
+	Name        string             `json:"name"`
+	Description pgtype.Text        `json:"description"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) UpdateDocumentType(ctx context.Context, arg UpdateDocumentTypeParams) (UpdateDocumentTypeRow, error) {
 	row := q.db.QueryRow(ctx, updateDocumentType, arg.Name, arg.Description, arg.ID)
-	var i DocumentType
+	var i UpdateDocumentTypeRow
 	err := row.Scan(
 		&i.ID,
 		&i.Name,

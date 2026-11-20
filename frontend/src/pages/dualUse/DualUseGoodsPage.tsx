@@ -1,0 +1,959 @@
+import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
+import { apiErrorMessage } from "../../apiError";
+
+// ========================================
+// 1. TYPES
+// ========================================
+
+type DualUseGood = {
+  id: number;
+  group_id: number;
+  group_name: string;
+  code: string;
+  name: string;
+  other_names: string | null;
+  hs_code: string | null;
+  description: string | null;
+  specifications: string | null;
+  is_active: boolean;
+};
+
+type DualUseGroup = {
+  id: number;
+  code: string;
+  name: string;
+  is_active: boolean;
+};
+
+function isDualUseGroup(value: unknown): value is DualUseGroup {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "id" in value &&
+    typeof value.id === "number" &&
+    "code" in value &&
+    typeof value.code === "string" &&
+    "name" in value &&
+    typeof value.name === "string" &&
+    "is_active" in value &&
+    typeof value.is_active === "boolean"
+  );
+}
+
+type GoodForm = {
+  group_id: string;
+  code: string;
+  name: string;
+  other_names: string;
+  hs_code: string;
+  description: string;
+  specifications: string;
+  is_active: boolean;
+};
+
+type FormMode = "create" | "edit";
+
+const emptyForm: GoodForm = {
+  group_id: "",
+  code: "",
+  name: "",
+  other_names: "",
+  hs_code: "",
+  description: "",
+  specifications: "",
+  is_active: true,
+};
+
+// ========================================
+// 2. COMPONENT
+// ========================================
+
+export default function DualUseGoodsPage() {
+  // Danh sách hàng hóa
+  const [goods, setGoods] = useState<DualUseGood[]>([]);
+  const [groups, setGroups] = useState<DualUseGroup[]>([]);
+
+  // Loading và lỗi
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [groupError, setGroupError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  // Tìm kiếm và bộ lọc
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("all");
+  const [groupId, setGroupId] = useState("all");
+
+  // Popup chi tiết
+  const [detail, setDetail] = useState<DualUseGood | null>(null);
+
+  // Popup thêm / sửa
+  const [formMode, setFormMode] = useState<FormMode | null>(null);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [form, setForm] = useState<GoodForm>({ ...emptyForm });
+  const [formError, setFormError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  // Popup xóa
+  const [deleteTarget, setDeleteTarget] = useState<DualUseGood | null>(null);
+  const [deleteError, setDeleteError] = useState("");
+  const [deleting, setDeleting] = useState(false);
+
+  // ========================================
+  // 3. GET - DANH SÁCH HÀNG HÓA
+  // ========================================
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadGoods() {
+      setLoading(true);
+      setError("");
+
+      try {
+        const response = await fetch("/api/dual-use-goods", {
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          throw new Error("Không thể tải danh sách hàng hóa");
+        }
+
+        const data: unknown = await response.json();
+
+        if (data !== null && !Array.isArray(data)) {
+          throw new Error("Dữ liệu API không hợp lệ");
+        }
+
+        if (!controller.signal.aborted) {
+          setGoods((data ?? []) as DualUseGood[]);
+        }
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          setError(err instanceof Error ? err.message : "Có lỗi xảy ra");
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void loadGoods();
+
+    return () => controller.abort();
+  }, [refreshKey]);
+
+  // ========================================
+  // 4. GET - DANH SÁCH NHÓM HÀNG HÓA
+  // ========================================
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadGroups() {
+      setGroupError("");
+
+      try {
+        const response = await fetch("/api/dual-use-groups", {
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          throw new Error("Không thể tải danh sách nhóm hàng hóa");
+        }
+
+        const data: unknown = await response.json();
+
+        if (!Array.isArray(data) || !data.every(isDualUseGroup)) {
+          throw new Error("Dữ liệu nhóm hàng hóa không hợp lệ");
+        }
+
+        if (!controller.signal.aborted) {
+          setGroups(data);
+        }
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          setGroups([]);
+          setGroupError(err instanceof Error ? err.message : "Có lỗi xảy ra");
+        }
+      }
+    }
+
+    void loadGroups();
+
+    return () => controller.abort();
+  }, [refreshKey]);
+
+  // ========================================
+  // 5. THỐNG KÊ
+  // ========================================
+
+  const total = goods.length;
+
+  const active = goods.filter((item) => item.is_active).length;
+
+  const inactive = total - active;
+
+  // ========================================
+  // 6. TÌM KIẾM VÀ LỌC
+  // ========================================
+
+  const keyword = search.trim().toLowerCase();
+
+  const filtered = goods.filter((item) => {
+    const matchSearch = [
+      item.code,
+      item.name,
+      item.other_names ?? "",
+      item.hs_code ?? "",
+    ].some((value) => value.toLowerCase().includes(keyword));
+
+    const matchStatus =
+      status === "all" || item.is_active === (status === "active");
+
+    const matchGroup = groupId === "all" || item.group_id === Number(groupId);
+
+    return matchSearch && matchStatus && matchGroup;
+  });
+  const currentGood =
+    formMode === "edit"
+      ? goods.find((item) => item.id === editingId)
+      : undefined;
+  const formGroups = [
+    ...groups.filter(
+      (group) =>
+        group.is_active ||
+        (formMode === "edit" && group.id === Number(form.group_id)),
+    ),
+    ...(currentGood && !groups.some((group) => group.id === currentGood.group_id)
+      ? [
+          {
+            id: currentGood.group_id,
+            code: "",
+            name: currentGood.group_name,
+            is_active: false,
+          },
+        ]
+      : []),
+  ];
+
+  // ========================================
+  // 7. MỞ FORM THÊM
+  // ========================================
+
+  function openCreate() {
+    setForm({ ...emptyForm });
+    setEditingId(null);
+    setFormError("");
+    setFormMode("create");
+  }
+
+  // ========================================
+  // 8. MỞ FORM SỬA
+  // ========================================
+
+  function openEdit(item: DualUseGood) {
+    setDetail(null);
+
+    setForm({
+      group_id: String(item.group_id),
+      code: item.code,
+      name: item.name,
+      other_names: item.other_names ?? "",
+      hs_code: item.hs_code ?? "",
+      description: item.description ?? "",
+      specifications: item.specifications ?? "",
+      is_active: item.is_active,
+    });
+
+    setEditingId(item.id);
+    setFormError("");
+    setFormMode("edit");
+  }
+
+  // ========================================
+  // 9. ĐÓNG FORM
+  // ========================================
+
+  function closeForm() {
+    if (saving) return;
+
+    setFormMode(null);
+    setEditingId(null);
+    setFormError("");
+  }
+
+  // ========================================
+  // 10. POST / PUT - LƯU HÀNG HÓA
+  // ========================================
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (saving || !formMode) return;
+
+    setFormError("");
+
+    const selectedGroupId = Number(form.group_id);
+    const code = form.code.trim().toUpperCase();
+    const name = form.name.trim();
+
+    // Validation
+    if (!Number.isInteger(selectedGroupId) || selectedGroupId <= 0) {
+      setFormError("Vui lòng chọn nhóm hàng hóa");
+      return;
+    }
+
+    if (!code || code.length > 50) {
+      setFormError("Mã hàng hóa phải có từ 1 đến 50 ký tự");
+      return;
+    }
+
+    if (!name || name.length > 255) {
+      setFormError("Tên hàng hóa phải có từ 1 đến 255 ký tự");
+      return;
+    }
+
+    const payload = {
+      group_id: selectedGroupId,
+      code,
+      name,
+      other_names: form.other_names.trim(),
+      hs_code: form.hs_code.trim(),
+      description: form.description.trim(),
+      specifications: form.specifications.trim(),
+      is_active: form.is_active,
+    };
+
+    const isEditing = formMode === "edit";
+
+    if (isEditing && editingId === null) {
+      setFormError("Không xác định được hàng hóa cần sửa");
+      return;
+    }
+
+    const url = isEditing
+      ? `/api/dual-use-goods/${editingId}`
+      : "/api/dual-use-goods";
+
+    const method = isEditing ? "PUT" : "POST";
+
+    setSaving(true);
+
+    try {
+      const response = await fetch(url, {
+        method,
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (!response.ok) {
+        throw new Error(
+          await apiErrorMessage(
+            response,
+            isEditing
+              ? "Không thể cập nhật hàng hóa"
+              : "Không thể thêm hàng hóa",
+          ),
+        );
+      }
+
+      // Đóng popup
+      setFormMode(null);
+      setEditingId(null);
+
+      // Tải lại danh sách
+      setRefreshKey((key) => key + 1);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Có lỗi xảy ra");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // ========================================
+  // 11. MỞ XÁC NHẬN XÓA
+  // ========================================
+
+  function openDelete(item: DualUseGood) {
+    setDetail(null);
+    setDeleteTarget(item);
+    setDeleteError("");
+  }
+
+  // ========================================
+  // 12. DELETE - XÓA HÀNG HÓA
+  // ========================================
+
+  async function handleDelete() {
+    if (!deleteTarget || deleting) return;
+
+    setDeleting(true);
+    setDeleteError("");
+
+    try {
+      const response = await fetch(`/api/dual-use-goods/${deleteTarget.id}`, {
+        method: "DELETE",
+      });
+
+      if (!response.ok) {
+        throw new Error(
+          await apiErrorMessage(response, "Không thể xóa hàng hóa"),
+        );
+      }
+
+      // Đóng popup
+      setDeleteTarget(null);
+
+      // Cập nhật danh sách
+      setRefreshKey((key) => key + 1);
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : "Có lỗi xảy ra");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  // ========================================
+  // 13. GIAO DIỆN
+  // ========================================
+
+  return (
+    <section className="content-card">
+      {/* HEADER */}
+      <div className="types-header">
+        <div>
+          <h2>Quản lý hàng hóa lưỡng dụng</h2>
+          <p>Tra cứu và quản lý danh mục hàng hóa lưỡng dụng.</p>
+        </div>
+
+        <div
+          style={{
+            display: "flex",
+            gap: 8,
+            flexWrap: "wrap",
+          }}
+        >
+          <button
+            type="button"
+            className="refresh-btn secondary-btn"
+            disabled={loading}
+            onClick={() => setRefreshKey((key) => key + 1)}
+          >
+            Làm mới
+          </button>
+
+          <button
+            type="button"
+            className="refresh-btn"
+            disabled={!groups.some((group) => group.is_active)}
+            onClick={openCreate}
+          >
+            + Thêm hàng hóa
+          </button>
+        </div>
+      </div>
+
+      {/* THỐNG KÊ */}
+      <div className="goods-stats">
+        <div className="goods-stat-card">
+          <span>Tổng hàng hóa</span>
+          <strong>{total}</strong>
+        </div>
+
+        <div className="goods-stat-card">
+          <span>Đang sử dụng</span>
+          <strong>{active}</strong>
+        </div>
+
+        <div className="goods-stat-card">
+          <span>Ngừng sử dụng</span>
+          <strong>{inactive}</strong>
+        </div>
+      </div>
+
+      {/* BỘ LỌC */}
+      <div className="list-filters">
+        <label className="filter-field">
+          Tìm kiếm
+          <input
+            type="search"
+            placeholder="Mã, tên hàng hóa, mã HS..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </label>
+
+        <label className="filter-field">
+          Nhóm hàng hóa
+          <select value={groupId} onChange={(e) => setGroupId(e.target.value)}>
+            <option value="all">Tất cả nhóm</option>
+
+            {groups.map((group) => (
+              <option key={group.id} value={group.id}>
+                {group.name}
+                {!group.is_active ? " (ngừng sử dụng)" : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="filter-field">
+          Trạng thái
+          <select value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="all">Tất cả</option>
+            <option value="active">Đang sử dụng</option>
+            <option value="inactive">Ngừng sử dụng</option>
+          </select>
+        </label>
+      </div>
+
+      {/* THÔNG BÁO LỖI */}
+      {error && (
+        <p className="error-message" role="alert">
+          {error}
+        </p>
+      )}
+
+      {groupError && (
+        <p className="error-message" role="alert">
+          {groupError}
+        </p>
+      )}
+
+      {/* DANH SÁCH */}
+      {loading ? (
+        <p>Đang tải dữ liệu...</p>
+      ) : (
+        !error && (
+          <>
+            <p className="record-count">
+              Hiển thị <strong>{filtered.length}</strong> / {total} hàng hóa
+            </p>
+
+            <div className="table-scroll responsive-cards">
+              <table className="document-types-table">
+                <thead>
+                  <tr>
+                    <th>STT</th>
+                    <th>Mã hàng hóa</th>
+                    <th>Tên hàng hóa</th>
+                    <th>Nhóm</th>
+                    <th>Mã HS</th>
+                    <th>Trạng thái</th>
+                    <th>Thao tác</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {filtered.map((item, index) => (
+                    <tr key={item.id}>
+                      <td data-label="STT">{index + 1}</td>
+                      <td data-label="Mã hàng hóa">{item.code}</td>
+                      <td data-label="Tên hàng hóa">{item.name}</td>
+
+                      <td data-label="Nhóm">
+                        {groups.find((group) => group.id === item.group_id)
+                          ?.name ??
+                          item.group_name ??
+                          "—"}
+                      </td>
+
+                      <td data-label="Mã HS">{item.hs_code || "—"}</td>
+
+                      <td data-label="Trạng thái">
+                        {item.is_active ? "Đang sử dụng" : "Ngừng sử dụng"}
+                      </td>
+
+                      <td data-label="Thao tác">
+                        <div
+                          style={{
+                            display: "flex",
+                            gap: 6,
+                            flexWrap: "wrap",
+                          }}
+                        >
+                          <button
+                            type="button"
+                            className="table-action"
+                            onClick={() => setDetail(item)}
+                          >
+                            Chi tiết
+                          </button>
+
+                          <button
+                            type="button"
+                            className="table-action"
+                            onClick={() => openEdit(item)}
+                          >
+                            Sửa
+                          </button>
+
+                          <button
+                            type="button"
+                            className="table-action"
+                            style={{
+                              color: "#dc2626",
+                              borderColor: "#fecaca",
+                            }}
+                            onClick={() => openDelete(item)}
+                          >
+                            Xóa
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {filtered.length === 0 && (
+              <p className="empty-message">Không tìm thấy hàng hóa phù hợp.</p>
+            )}
+          </>
+        )
+      )}
+
+      {/* ========================================
+          POPUP THÊM / SỬA
+      ======================================== */}
+
+      {formMode && (
+        <div className="modal-overlay">
+          <form
+            className="entry-form wmd-type-form"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="good-form-title"
+            onSubmit={handleSubmit}
+            style={{
+              maxHeight: "85vh",
+              overflowY: "auto",
+            }}
+          >
+            <h3 id="good-form-title">
+              {formMode === "create"
+                ? "Thêm hàng hóa lưỡng dụng"
+                : "Sửa hàng hóa lưỡng dụng"}
+            </h3>
+
+            {/* Nhóm */}
+            <label className="filter-field">
+              Nhóm hàng hóa *
+              <select
+                required
+                value={form.group_id}
+                onChange={(e) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    group_id: e.target.value,
+                  }))
+                }
+              >
+                <option value="">-- Chọn nhóm hàng hóa --</option>
+
+                {formGroups.map((group) => (
+                  <option
+                    key={group.id}
+                    value={group.id}
+                    disabled={!group.is_active}
+                  >
+                    {group.name}
+                    {!group.is_active
+                      ? groups.some((item) => item.id === group.id)
+                        ? " (nhóm hiện tại - ngừng sử dụng)"
+                        : " (nhóm hiện tại - không còn trong danh mục)"
+                      : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            {/* Mã */}
+            <label className="filter-field">
+              Mã hàng hóa *
+              <input
+                required
+                maxLength={50}
+                placeholder="Ví dụ: HH001"
+                value={form.code}
+                onChange={(e) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    code: e.target.value,
+                  }))
+                }
+              />
+            </label>
+
+            {/* Tên */}
+            <label className="filter-field">
+              Tên hàng hóa *
+              <input
+                required
+                maxLength={255}
+                placeholder="Nhập tên hàng hóa"
+                value={form.name}
+                onChange={(e) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    name: e.target.value,
+                  }))
+                }
+              />
+            </label>
+
+            {/* Tên gọi khác */}
+            <label className="filter-field">
+              Tên gọi khác
+              <input
+                maxLength={500}
+                placeholder="Nhập tên gọi khác (nếu có)"
+                value={form.other_names}
+                onChange={(e) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    other_names: e.target.value,
+                  }))
+                }
+              />
+            </label>
+
+            {/* Mã HS */}
+            <label className="filter-field">
+              Mã HS
+              <input
+                maxLength={20}
+                placeholder="Nhập mã HS"
+                value={form.hs_code}
+                onChange={(e) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    hs_code: e.target.value,
+                  }))
+                }
+              />
+            </label>
+
+            {/* Mô tả */}
+            <label className="filter-field">
+              Mô tả
+              <textarea
+                rows={3}
+                placeholder="Nhập mô tả hàng hóa"
+                value={form.description}
+                onChange={(e) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    description: e.target.value,
+                  }))
+                }
+              />
+            </label>
+
+            {/* Thông số kỹ thuật */}
+            <label className="filter-field">
+              Thông số kỹ thuật
+              <textarea
+                rows={3}
+                placeholder="Nhập thông số kỹ thuật"
+                value={form.specifications}
+                onChange={(e) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    specifications: e.target.value,
+                  }))
+                }
+              />
+            </label>
+
+            {/* Trạng thái */}
+            <label className="filter-field">
+              Trạng thái *
+              <select
+                value={form.is_active ? "true" : "false"}
+                onChange={(e) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    is_active: e.target.value === "true",
+                  }))
+                }
+              >
+                <option value="true">Đang sử dụng</option>
+                <option value="false">Ngừng sử dụng</option>
+              </select>
+            </label>
+
+            {/* Lỗi form */}
+            {formError && (
+              <p className="error-message" role="alert">
+                {formError}
+              </p>
+            )}
+
+            {/* Nút */}
+            <div className="form-actions">
+              <button
+                type="button"
+                className="refresh-btn secondary-btn"
+                disabled={saving}
+                onClick={closeForm}
+              >
+                Hủy
+              </button>
+
+              <button type="submit" className="refresh-btn" disabled={saving}>
+                {saving
+                  ? "Đang lưu..."
+                  : formMode === "create"
+                    ? "Thêm hàng hóa"
+                    : "Lưu thay đổi"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ========================================
+          POPUP XÁC NHẬN XÓA
+      ======================================== */}
+
+      {deleteTarget && (
+        <div className="modal-overlay">
+          <div
+            className="entry-form wmd-type-form"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="good-delete-title"
+          >
+            <h3 id="good-delete-title">Xác nhận xóa hàng hóa</h3>
+
+            <p>
+              Bạn có chắc chắn muốn xóa hàng hóa{" "}
+              <strong>{deleteTarget.name}</strong> ({deleteTarget.code})?
+            </p>
+
+            <p style={{ color: "#dc2626" }}>
+              Hành động này sẽ xóa vĩnh viễn dữ liệu và không thể hoàn tác.
+            </p>
+
+            <p>
+              Nếu hàng hóa đang có liên kết với dữ liệu khác, hệ thống sẽ từ
+              chối xóa.
+            </p>
+
+            {deleteError && (
+              <p className="error-message" role="alert">
+                {deleteError}
+              </p>
+            )}
+
+            <div className="form-actions">
+              <button
+                type="button"
+                className="refresh-btn secondary-btn"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+              >
+                Hủy
+              </button>
+
+              <button
+                type="button"
+                className="refresh-btn"
+                disabled={deleting}
+                style={{
+                  backgroundColor: "#dc2626",
+                  color: "#fff",
+                }}
+                onClick={() => void handleDelete()}
+              >
+                {deleting ? "Đang xóa..." : "Xóa vĩnh viễn"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================
+          POPUP CHI TIẾT
+      ======================================== */}
+
+      {detail && (
+        <div className="modal-overlay">
+          <div
+            className="entry-form wmd-type-form"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="good-detail-title"
+            style={{
+              maxHeight: "85vh",
+              overflowY: "auto",
+            }}
+          >
+            <h3 id="good-detail-title">Chi tiết hàng hóa lưỡng dụng</h3>
+
+            <p>
+              <strong>Mã:</strong> {detail.code}
+            </p>
+
+            <p>
+              <strong>Tên:</strong> {detail.name}
+            </p>
+
+            <p>
+              <strong>Tên khác:</strong> {detail.other_names || "—"}
+            </p>
+
+            <p>
+              <strong>Nhóm:</strong>{" "}
+              {groups.find((group) => group.id === detail.group_id)?.name ??
+                detail.group_name ??
+                "—"}
+            </p>
+
+            <p>
+              <strong>Mã HS:</strong> {detail.hs_code || "—"}
+            </p>
+
+            <p>
+              <strong>Mô tả:</strong> {detail.description || "—"}
+            </p>
+
+            <p>
+              <strong>Thông số kỹ thuật:</strong> {detail.specifications || "—"}
+            </p>
+
+            <p>
+              <strong>Trạng thái:</strong>{" "}
+              {detail.is_active ? "Đang sử dụng" : "Ngừng sử dụng"}
+            </p>
+
+            <div className="form-actions">
+              <button
+                type="button"
+                className="refresh-btn secondary-btn"
+                onClick={() => setDetail(null)}
+              >
+                Đóng
+              </button>
+
+              <button
+                type="button"
+                className="refresh-btn"
+                onClick={() => openEdit(detail)}
+              >
+                Sửa hàng hóa
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

@@ -74,6 +74,27 @@ func (q *Queries) CreateWMDType(ctx context.Context, arg CreateWMDTypeParams) (W
 	return i, err
 }
 
+const getWMDTypeForUpdate = `-- name: GetWMDTypeForUpdate :one
+SELECT id, group_id, is_active
+FROM wmd_type
+WHERE id = $1
+  AND deleted_at IS NULL
+FOR UPDATE
+`
+
+type GetWMDTypeForUpdateRow struct {
+	ID       int64 `json:"id"`
+	GroupID  int64 `json:"group_id"`
+	IsActive bool  `json:"is_active"`
+}
+
+func (q *Queries) GetWMDTypeForUpdate(ctx context.Context, id int64) (GetWMDTypeForUpdateRow, error) {
+	row := q.db.QueryRow(ctx, getWMDTypeForUpdate, id)
+	var i GetWMDTypeForUpdateRow
+	err := row.Scan(&i.ID, &i.GroupID, &i.IsActive)
+	return i, err
+}
+
 const listWMDTypes = `-- name: ListWMDTypes :many
 
 SELECT

@@ -144,6 +144,23 @@ const menuSections: MenuSection[] = [
       { id: "wmd-types", label: "Loại vũ khí hủy diệt", icon: TargetIcon },
     ],
   },
+  {
+    id: "dual-use",
+    label: "Hàng hóa lưỡng dụng",
+    icon: LayersIcon,
+    items: [
+      {
+        id: "dual-use-groups",
+        label: "Nhóm hàng hóa lưỡng dụng",
+        icon: TagIcon,
+      },
+      {
+        id:"dual-use-goods",
+        label: "Hàng hóa lưỡng dụng",
+        icon: TargetIcon,
+      },
+    ],
+  },
 ];
 
 // ==========================================

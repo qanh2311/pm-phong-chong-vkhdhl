@@ -4,8 +4,11 @@ import DocumentTypesPage from "./pages/documents/DocumentTypesPage";
 import DocumentsPage from "./pages/documents/DocumentsPage";
 import WMDGroupsPage from "./pages/wmd/WMDGroupsPage";
 import WMDTypesPage from "./pages/wmd/WMDTypesPage";
+import DualUseGroupsPage from "./pages/dualUse/DualUseGroupsPage";
+
 
 import "./App.css";
+import DualUseGoodsPage from "./pages/dualUse/DualUseGoodsPage";
 
 function App() {
   const [page, setPage] = useState("dashboard");
@@ -16,6 +19,8 @@ function App() {
     documents: "Quản lý tài liệu kỹ thuật",
     "wmd-groups": "Quản lý nhóm phân loại VKHDHL",
     "wmd-types": "Quản lý loại VKHDHL",
+    "dual-use-groups": "Quản lý nhóm hàng hóa lưỡng dụng",
+    "dual-use-goods":"Quản lý hàng hóa lưỡng dụng"
   };
 
   return (
@@ -32,6 +37,10 @@ function App() {
         <WMDGroupsPage />
       ) : page === "wmd-types" ? (
         <WMDTypesPage />
+      ) : page === "dual-use-groups" ? (
+        <DualUseGroupsPage />
+      ) : page === "dual-use-goods" ? (
+        <DualUseGoodsPage/>
       ) : (
         <section className="content-card">
           <h2>{titles[page]}</h2>

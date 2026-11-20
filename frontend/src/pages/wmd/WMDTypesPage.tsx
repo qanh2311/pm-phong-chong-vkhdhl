@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import { apiErrorMessage } from "../../apiError";
 
 // 1. Kiểu dữ liệu API và form.
 type WMDType = {
@@ -13,7 +14,25 @@ type WMDType = {
   characteristics: string | null;
   is_active: boolean;
 };
-type WMDGroup = Pick<WMDType, "id" | "name">;
+type WMDGroup = {
+  id: number;
+  name: string;
+  is_active: boolean;
+};
+
+function isWMDGroup(value: unknown): value is WMDGroup {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "id" in value &&
+    typeof value.id === "number" &&
+    "name" in value &&
+    typeof value.name === "string" &&
+    "is_active" in value &&
+    typeof value.is_active === "boolean"
+  );
+}
+
 type TypeForm = {
   group_id: number;
   code: string;
@@ -94,12 +113,16 @@ export default function WMDTypesPage() {
         }
         const types: unknown = await typesRes.json();
         const groupList: unknown = await groupsRes.json();
-        if (!Array.isArray(types) || !Array.isArray(groupList)) {
+        if (
+          !Array.isArray(types) ||
+          !Array.isArray(groupList) ||
+          !groupList.every(isWMDGroup)
+        ) {
           throw new Error("Dữ liệu API không hợp lệ");
         }
         if (!controller.signal.aborted) {
           setItems(types as WMDType[]);
-          setGroups(groupList as WMDGroup[]);
+          setGroups(groupList);
         }
       } catch (err) {
         if (!controller.signal.aborted) {
@@ -126,6 +149,26 @@ export default function WMDTypesPage() {
           item.is_active === (filters.status === "active")),
     )
     .sort((a, b) => a.id - b.id);
+  const currentType =
+    editor !== "create" && editor !== null
+      ? items.find((item) => item.id === editor)
+      : undefined;
+  const formGroups = [
+    ...groups.filter(
+      (group) =>
+        group.is_active ||
+        (editor !== "create" && editor !== null && group.id === form.group_id),
+    ),
+    ...(currentType && !groups.some((group) => group.id === currentType.group_id)
+      ? [
+          {
+            id: currentType.group_id,
+            name: currentType.group_name,
+            is_active: false,
+          },
+        ]
+      : []),
+  ];
 
   function openCreate() {
     setForm({ ...emptyForm });
@@ -175,13 +218,8 @@ export default function WMDTypesPage() {
         },
       );
       if (!response.ok) {
-        const message =
-          response.headers.get("content-type")?.split(";")[0].trim() ===
-          "text/plain"
-            ? (await response.text()).trim()
-            : "";
         throw new Error(
-          message || "Không thể lưu loại VKHDHL",
+          await apiErrorMessage(response, "Không thể lưu loại VKHDHL"),
         );
       }
       setEditor(null);
@@ -214,7 +252,7 @@ export default function WMDTypesPage() {
           <button
             className="refresh-btn"
             type="button"
-            disabled={loading || saving || groups.length === 0}
+            disabled={loading || saving || !groups.some((group) => group.is_active)}
             onClick={openCreate}
           >
             + Thêm loại VKHDHL
@@ -277,7 +315,7 @@ export default function WMDTypesPage() {
             <p className="record-count">
               Hiển thị <strong>{filtered.length}</strong> / {items.length} loại
             </p>
-            <div className="table-scroll">
+            <div className="table-scroll responsive-cards">
               <table className="document-types-table">
                 <thead>
                   <tr>
@@ -293,15 +331,15 @@ export default function WMDTypesPage() {
                 <tbody>
                   {filtered.map((item, index) => (
                     <tr key={item.id}>
-                      <td>{index + 1}</td>
-                      <td>{item.code}</td>
-                      <td>{item.name}</td>
-                      <td>{item.group_name}</td>
-                      <td>{item.other_names || "—"}</td>
-                      <td>
+                      <td data-label="STT">{index + 1}</td>
+                      <td data-label="Mã loại">{item.code}</td>
+                      <td data-label="Tên loại">{item.name}</td>
+                      <td data-label="Nhóm">{item.group_name}</td>
+                      <td data-label="Tên khác">{item.other_names || "—"}</td>
+                      <td data-label="Trạng thái">
                         {item.is_active ? "Đang sử dụng" : "Ngừng sử dụng"}
                       </td>
-                      <td>
+                      <td data-label="Thao tác">
                         <div className="file-actions">
                           <button
                             className="table-action"
@@ -328,9 +366,9 @@ export default function WMDTypesPage() {
             {filtered.length === 0 && (
               <p className="empty-message">Không có dữ liệu phù hợp.</p>
             )}
-            {groups.length === 0 && (
+            {!groups.some((group) => group.is_active) && (
               <p className="empty-message">
-                Hãy tạo nhóm VKHDHL trước khi thêm loại.
+                Hãy tạo hoặc kích hoạt nhóm VKHDHL trước khi thêm loại.
               </p>
             )}
           </>
@@ -356,9 +394,18 @@ export default function WMDTypesPage() {
               }
             >
               <option value="">-- Chọn nhóm --</option>
-              {groups.map((group) => (
-                <option key={group.id} value={group.id}>
+              {formGroups.map((group) => (
+                <option
+                  key={group.id}
+                  value={group.id}
+                  disabled={!group.is_active}
+                >
                   {group.name}
+                  {!group.is_active
+                    ? groups.some((item) => item.id === group.id)
+                      ? " (nhóm hiện tại - ngừng sử dụng)"
+                      : " (nhóm hiện tại - không còn trong danh mục)"
+                    : ""}
                 </option>
               ))}
             </select>

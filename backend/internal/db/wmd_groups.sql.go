@@ -11,6 +11,21 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countActiveWMDTypes = `-- name: CountActiveWMDTypes :one
+SELECT count(*)::bigint
+FROM wmd_type
+WHERE group_id = $1
+  AND is_active = TRUE
+  AND deleted_at IS NULL
+`
+
+func (q *Queries) CountActiveWMDTypes(ctx context.Context, groupID int64) (int64, error) {
+	row := q.db.QueryRow(ctx, countActiveWMDTypes, groupID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createWMDGroup = `-- name: CreateWMDGroup :one
 
 INSERT INTO wmd_group (
@@ -58,6 +73,40 @@ func (q *Queries) CreateWMDGroup(ctx context.Context, arg CreateWMDGroupParams) 
 		arg.SortOrder,
 		arg.IsActive,
 	)
+	var i WmdGroup
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.Name,
+		&i.Description,
+		&i.SortOrder,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const getWMDGroupForUpdate = `-- name: GetWMDGroupForUpdate :one
+SELECT
+    id,
+    code,
+    name,
+    description,
+    sort_order,
+    is_active,
+    created_at,
+    updated_at,
+    deleted_at
+FROM wmd_group
+WHERE id = $1
+  AND deleted_at IS NULL
+FOR UPDATE
+`
+
+func (q *Queries) GetWMDGroupForUpdate(ctx context.Context, id int64) (WmdGroup, error) {
+	row := q.db.QueryRow(ctx, getWMDGroupForUpdate, id)
 	var i WmdGroup
 	err := row.Scan(
 		&i.ID,

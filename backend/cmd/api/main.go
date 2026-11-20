@@ -59,16 +59,23 @@ func main() {
 		"uploads",
 	)
 	// 4.4. Quản lý nhóm phân loại VKHDHL
-	wmdGroupRepo := repositories.NewWMDGroupRepository(queries)
+	wmdGroupRepo := repositories.NewWMDGroupRepository(queries, pool)
 	wmdGroupHandler := handlers.NewWMDGroupHandler(wmdGroupRepo)
 
 	// 4.5. Quản lý loại VKHDHL
-	wmdTypeRepo := repositories.NewWMDTypeRepository(queries)
+	wmdTypeRepo := repositories.NewWMDTypeRepository(queries, pool)
 	wmdTypeHandler := handlers.NewWMDTypeHandler(wmdTypeRepo)
 
 	// 4.6. UC5 - Quản lý nhóm hàng hóa lưỡng dụng
-	dualUseGroupRepo := repositories.NewDualUseGroupRepository(queries)
+	dualUseGroupRepo := repositories.NewDualUseGroupRepository(queries, pool)
 	dualUseGroupHandler := handlers.NewDualUseGroupHandler(dualUseGroupRepo)
+
+	dualUseGoodRepo := repositories.NewDualUseGoodRepository(queries, pool)
+
+	dualUseGoodHandler := handlers.NewDualUseGoodHandler(
+		dualUseGoodRepo,
+	)
+
 	// =====================================
 	// 5. KHỞI TẠO HTTP ROUTER
 	// =====================================
@@ -201,7 +208,6 @@ func main() {
 		wmdGroupHandler.Update,
 	)
 
-
 	// =====================================
 	// API UC2 - QUẢN LÝ LOẠI VKHDHL
 	// =====================================
@@ -250,6 +256,24 @@ func main() {
 		"PUT /api/dual-use-groups/{id}",
 		dualUseGroupHandler.Update,
 	)
+
+	// DELETE - Xóa nhóm hàng hóa lưỡng dụng
+	mux.HandleFunc(
+		"DELETE /api/dual-use-groups/{id}",
+		dualUseGroupHandler.Delete,
+	)
+
+	// GET - Danh sách hàng hóa lưỡng dụng
+	mux.HandleFunc(
+		"GET /api/dual-use-goods",
+		dualUseGoodHandler.List,
+	)
+	mux.HandleFunc("POST /api/dual-use-goods", dualUseGoodHandler.Create)
+
+	mux.HandleFunc("PUT /api/dual-use-goods/{id}", dualUseGoodHandler.Update)
+
+	mux.HandleFunc("DELETE /api/dual-use-goods/{id}", dualUseGoodHandler.Delete)
+
 	// =====================================
 	// 10. KHỞI ĐỘNG HTTP SERVER
 	// =====================================

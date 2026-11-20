@@ -8,6 +8,23 @@ ORDER BY id ASC;
 SELECT * FROM dual_use_group
 WHERE id = $1 AND deleted_at IS NULL;
 
+-- name: GetDualUseGroupForUpdate :one
+SELECT * FROM dual_use_group
+WHERE id = $1 AND deleted_at IS NULL
+FOR UPDATE;
+
+-- name: CountDualUseGoods :one
+SELECT count(*)::bigint
+FROM dual_use_good
+WHERE group_id = $1;
+
+-- name: CountActiveDualUseGoods :one
+SELECT count(*)::bigint
+FROM dual_use_good
+WHERE group_id = $1
+  AND is_active = TRUE
+  AND deleted_at IS NULL;
+
 
 -- name: CreateDualUseGroup :one
 INSERT INTO dual_use_group (
@@ -27,3 +44,10 @@ SET
     updated_at = NOW()
 WHERE id = $1 AND deleted_at IS NULL
 RETURNING *;
+
+-- delete
+
+-- name: DeleteDualUseGroup :execrows
+DELETE FROM dual_use_group AS g
+WHERE g.id = $1
+  AND g.deleted_at IS NULL;

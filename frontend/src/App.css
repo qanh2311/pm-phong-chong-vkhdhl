@@ -1,4 +1,3 @@
-
 /* ===== 1. GLOBAL ===== */
 
 :root {
@@ -8,17 +7,25 @@
   color-scheme: light;
 }
 
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+}
 
-html, body, #root {
+html,
+body,
+#root {
   width: 100%;
   min-height: 100vh;
   margin: 0;
 }
 
-body { min-width: 320px; }
-button { font: inherit; cursor: pointer; }
-
+body {
+  min-width: 320px;
+}
+button {
+  font: inherit;
+  cursor: pointer;
+}
 
 /* ===== 2. LAYOUT ===== */
 
@@ -286,7 +293,9 @@ button { font: inherit; cursor: pointer; }
   height: 15px;
   stroke: #64748b;
   flex-shrink: 0;
-  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), stroke 0.2s;
+  transition:
+    transform 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+    stroke 0.2s;
 }
 
 .chevron-icon.rotate {
@@ -304,7 +313,9 @@ button { font: inherit; cursor: pointer; }
 /* Wrapper đóng / mở mượt mà */
 .sidebar-section-links-wrapper {
   overflow: hidden;
-  transition: max-height 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease;
+  transition:
+    max-height 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.25s ease;
 }
 
 .sidebar-section.is-open .sidebar-section-links-wrapper {
@@ -447,7 +458,8 @@ button { font: inherit; cursor: pointer; }
   border-bottom: 1px solid #e5e9f0;
 }
 
-.topbar p, .types-header p {
+.topbar p,
+.types-header p {
   margin: 0;
   color: #64748b;
   font-size: 13px;
@@ -467,7 +479,9 @@ button { font: inherit; cursor: pointer; }
   font-size: 12px;
 }
 
-.page-content { padding: 30px; }
+.page-content {
+  padding: 30px;
+}
 
 .content-card {
   width: 100%;
@@ -477,8 +491,9 @@ button { font: inherit; cursor: pointer; }
   border-radius: 12px;
 }
 
-.content-card h2 { color: #17263d; }
-
+.content-card h2 {
+  color: #17263d;
+}
 
 /* ===== 3. HEADER & BUTTONS ===== */
 
@@ -495,7 +510,9 @@ button { font: inherit; cursor: pointer; }
   font-size: 21px;
 }
 
-.types-actions, .form-actions, .file-actions {
+.types-actions,
+.form-actions,
+.file-actions {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -518,14 +535,18 @@ button { font: inherit; cursor: pointer; }
   transition: background 0.2s;
 }
 
-.refresh-btn:hover { background: #1d4ed8; }
+.refresh-btn:hover {
+  background: #1d4ed8;
+}
 
 .secondary-btn {
   background: #e2e8f0;
   color: #334155;
 }
 
-.secondary-btn:hover { background: #cbd5e1; }
+.secondary-btn:hover {
+  background: #cbd5e1;
+}
 
 .refresh-btn:disabled,
 .table-action:disabled,
@@ -566,7 +587,6 @@ button { font: inherit; cursor: pointer; }
   font-weight: 400;
 }
 
-
 /* ===== 4. TABLE ===== */
 
 .table-scroll {
@@ -585,7 +605,9 @@ button { font: inherit; cursor: pointer; }
   text-align: left;
 }
 
-.document-types-table thead { background: #eaf0f7; }
+.document-types-table thead {
+  background: #eaf0f7;
+}
 
 .document-types-table th,
 .document-types-table td {
@@ -623,7 +645,6 @@ button { font: inherit; cursor: pointer; }
 .document-types-table tbody tr:last-child td {
   border-bottom: 0;
 }
-
 
 /* ===== 5. FORM & MODAL ===== */
 
@@ -688,7 +709,6 @@ button { font: inherit; cursor: pointer; }
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
 }
 
-
 /* ===== 6. MESSAGES ===== */
 
 .record-count {
@@ -703,7 +723,8 @@ button { font: inherit; cursor: pointer; }
   color: #64748b;
 }
 
-.error-message, .success-message {
+.error-message,
+.success-message {
   padding: 12px;
   border-radius: 8px;
 }
@@ -719,7 +740,6 @@ button { font: inherit; cursor: pointer; }
   color: #166534;
   background: #f0fdf4;
 }
-
 
 /* ===== 7. FILE MANAGEMENT ===== */
 
@@ -740,9 +760,12 @@ button { font: inherit; cursor: pointer; }
   text-decoration: none;
 }
 
-.file-actions a:hover { text-decoration: underline; }
+.file-actions a:hover {
+  text-decoration: underline;
+}
 
-.table-action, .delete-file-btn {
+.table-action,
+.delete-file-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -761,7 +784,9 @@ button { font: inherit; cursor: pointer; }
   border-color: #bfdbfe;
 }
 
-.table-action:hover { background: #dbeafe; }
+.table-action:hover {
+  background: #dbeafe;
+}
 
 .delete-file-btn {
   color: #dc2626;
@@ -769,7 +794,9 @@ button { font: inherit; cursor: pointer; }
   border-color: #fecaca;
 }
 
-.delete-file-btn:hover { background: #fee2e2; }
+.delete-file-btn:hover {
+  background: #fee2e2;
+}
 
 .table-action:focus-visible,
 .delete-file-btn:focus-visible {
@@ -777,25 +804,97 @@ button { font: inherit; cursor: pointer; }
   outline-offset: 2px;
 }
 
-
 /* ===== 8. RESPONSIVE ===== */
 
 @media (max-width: 768px) {
-  .app-layout { flex-direction: column; }
+  .app-layout {
+    flex-direction: column;
+  }
 
   .sidebar {
     width: 100%;
     min-height: auto;
   }
 
-  .topbar, .page-content,
-  .content-card { padding: 18px; }
+  .topbar,
+  .page-content,
+  .content-card {
+    padding: 18px;
+  }
 
   .types-header {
     align-items: flex-start;
     flex-direction: column;
   }
 }
+
+@media (max-width: 640px) {
+  .table-scroll.responsive-cards {
+    overflow: visible;
+    border: 0;
+  }
+
+  .responsive-cards .document-types-table {
+    display: block;
+    min-width: 0;
+  }
+
+  .responsive-cards .document-types-table thead {
+    display: none;
+  }
+
+  .responsive-cards .document-types-table tbody {
+    display: grid;
+    gap: 12px;
+  }
+
+  .responsive-cards .document-types-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    padding: 14px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #fff;
+  }
+
+  .responsive-cards .document-types-table td {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 3px;
+    padding: 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .responsive-cards .document-types-table td::before {
+    color: #64748b;
+    content: attr(data-label);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .responsive-cards .document-types-table td:first-child {
+    display: none;
+  }
+
+  .responsive-cards .document-types-table td:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .responsive-cards .document-types-table td:last-child > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .responsive-cards .document-types-table td:last-child .table-action {
+    flex: 1 1 90px;
+    min-height: 40px;
+  }
+}
+
 /* UC1 - Ô tìm kiếm nhóm VKHDHL */
 .wmd-search {
   width: 100%;
@@ -843,4 +942,38 @@ button { font: inherit; cursor: pointer; }
   margin: 4px 0;
   line-height: 1.6;
   overflow-wrap: anywhere;
+}
+
+/* Thống kê hàng hóa lưỡng dụng */
+.goods-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.goods-stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+
+.goods-stat-card span {
+  color: #64748b;
+  font-size: 13px;
+}
+
+.goods-stat-card strong {
+  color: #1e40af;
+  font-size: 28px;
+}
+
+@media (max-width: 768px) {
+  .goods-stats {
+    grid-template-columns: 1fr;
+  }
 }

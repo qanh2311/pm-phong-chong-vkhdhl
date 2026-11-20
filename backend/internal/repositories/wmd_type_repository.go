@@ -2,21 +2,28 @@ package repositories
 
 import (
 	"context"
+	"errors"
 
 	"example.com/pm-phong-chong-vkhdhl/backend/internal/db"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // 1. Repository quản lý truy vấn loại VKHDHL.
 type WMDTypeRepository struct {
 	queries *db.Queries
+	pool    *pgxpool.Pool
 }
 
 // 2. Constructor khởi tạo Repository.
 func NewWMDTypeRepository(
 	queries *db.Queries,
+	pool *pgxpool.Pool,
 ) *WMDTypeRepository {
 	return &WMDTypeRepository{
 		queries: queries,
+		pool:    pool,
 	}
 }
 
@@ -35,19 +42,33 @@ func (repo *WMDTypeRepository) Create(
 	ctx context.Context,
 	input db.CreateWMDTypeParams,
 ) (db.WmdType, error) {
-
-	// 1. Gọi hàm INSERT do sqlc sinh ra.
-	created, err := repo.queries.CreateWMDType(ctx, input)
-
-	// 2. Kiểm tra lỗi khi lưu database.
+	tx, err := repo.pool.Begin(ctx)
 	if err != nil {
 		return db.WmdType{}, err
 	}
+	defer tx.Rollback(ctx)
 
-	// 3. Trả về loại VKHDHL vừa tạo.
+	queries := repo.queries.WithTx(tx)
+	group, err := queries.GetWMDGroupForUpdate(ctx, input.GroupID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return db.WmdType{}, ErrWMDGroupNotFound
+	}
+	if err != nil {
+		return db.WmdType{}, err
+	}
+	if !group.IsActive {
+		return db.WmdType{}, ErrWMDGroupInactive
+	}
+
+	created, err := queries.CreateWMDType(ctx, input)
+	if err != nil {
+		return db.WmdType{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return db.WmdType{}, err
+	}
 	return created, nil
 }
-
 
 // ==========================================
 // 5. PUT - CẬP NHẬT LOẠI VKHDHL
@@ -57,15 +78,36 @@ func (repo *WMDTypeRepository) Update(
 	ctx context.Context,
 	input db.UpdateWMDTypeParams,
 ) (db.WmdType, error) {
-
-	// 1. Gọi hàm UPDATE do sqlc sinh ra.
-	updated, err := repo.queries.UpdateWMDType(ctx, input)
-
-	// 2. Nếu PostgreSQL trả về lỗi.
+	tx, err := repo.pool.Begin(ctx)
 	if err != nil {
 		return db.WmdType{}, err
 	}
+	defer tx.Rollback(ctx)
 
-	// 3. Trả bản ghi sau khi cập nhật.
+	queries := repo.queries.WithTx(tx)
+	current, err := queries.GetWMDTypeForUpdate(ctx, input.ID)
+	if err != nil {
+		return db.WmdType{}, err
+	}
+	if current.GroupID != input.GroupID || (!current.IsActive && input.IsActive) {
+		group, err := queries.GetWMDGroupForUpdate(ctx, input.GroupID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return db.WmdType{}, ErrWMDGroupNotFound
+		}
+		if err != nil {
+			return db.WmdType{}, err
+		}
+		if !group.IsActive {
+			return db.WmdType{}, ErrWMDGroupInactive
+		}
+	}
+
+	updated, err := queries.UpdateWMDType(ctx, input)
+	if err != nil {
+		return db.WmdType{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return db.WmdType{}, err
+	}
 	return updated, nil
 }

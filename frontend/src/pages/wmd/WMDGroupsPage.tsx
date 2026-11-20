@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import { apiErrorMessage } from "../../apiError";
 
 // ==========================================
 // 1. KIỂU DỮ LIỆU NHÓM PHÂN LOẠI
@@ -176,12 +177,9 @@ export default function WMDGroupsPage() {
       );
 
       if (!response.ok) {
-        const message =
-          response.headers.get("content-type")?.split(";")[0].trim() ===
-          "text/plain"
-            ? (await response.text()).trim()
-            : "";
-        throw new Error(message || "Không thể lưu nhóm phân loại");
+        throw new Error(
+          await apiErrorMessage(response, "Không thể lưu nhóm phân loại"),
+        );
       }
 
       // Lưu thành công: đóng popup và làm mới danh sách.

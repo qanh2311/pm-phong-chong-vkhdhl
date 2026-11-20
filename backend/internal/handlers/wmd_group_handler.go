@@ -274,6 +274,10 @@ func (h *WMDGroupHandler) Update(
 	// 6. Gọi Repository để cập nhật PostgreSQL.
 	updated, err := h.repo.Update(r.Context(), params)
 
+	if writeWMDGroupUpdateError(w, err) {
+		return
+	}
+
 	if errors.Is(err, pgx.ErrNoRows) {
 		http.Error(w, "Không tìm thấy nhóm", http.StatusNotFound)
 		return
@@ -326,4 +330,12 @@ func wmdGroupConstraintMessage(pgErr *pgconn.PgError) string {
 	}
 
 	return "Dữ liệu nhóm không đáp ứng giới hạn lưu trữ"
+}
+
+func writeWMDGroupUpdateError(w http.ResponseWriter, err error) bool {
+	if errors.Is(err, repositories.ErrWMDGroupHasActiveTypes) {
+		http.Error(w, "Không thể ngừng sử dụng nhóm khi còn loại VKHDHL đang hoạt động; hãy xử lý các loại trước", http.StatusConflict)
+		return true
+	}
+	return false
 }

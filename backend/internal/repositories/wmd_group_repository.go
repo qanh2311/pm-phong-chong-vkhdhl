@@ -4,6 +4,8 @@ import (
 	"context"
 
 	"example.com/pm-phong-chong-vkhdhl/backend/internal/db"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // ==========================================
@@ -12,6 +14,7 @@ import (
 
 type WMDGroupRepository struct {
 	queries *db.Queries
+	pool    *pgxpool.Pool
 }
 
 // ==========================================
@@ -20,9 +23,11 @@ type WMDGroupRepository struct {
 
 func NewWMDGroupRepository(
 	queries *db.Queries,
+	pool *pgxpool.Pool,
 ) *WMDGroupRepository {
 	return &WMDGroupRepository{
 		queries: queries,
+		pool:    pool,
 	}
 }
 
@@ -66,15 +71,33 @@ func (repo *WMDGroupRepository) Update(
 	ctx context.Context,
 	input db.UpdateWMDGroupParams,
 ) (db.WmdGroup, error) {
-
-	// 1. Gọi câu SQL UPDATE do sqlc sinh ra.
-	group, err := repo.queries.UpdateWMDGroup(ctx, input)
-
-	// 2. Nếu cập nhật thất bại, trả lỗi.
+	tx, err := repo.pool.Begin(ctx)
 	if err != nil {
 		return db.WmdGroup{}, err
 	}
+	defer tx.Rollback(ctx)
 
-	// 3. Trả về nhóm sau khi cập nhật.
+	queries := repo.queries.WithTx(tx)
+	current, err := queries.GetWMDGroupForUpdate(ctx, input.ID)
+	if err != nil {
+		return db.WmdGroup{}, err
+	}
+	if current.IsActive && !input.IsActive {
+		activeTypes, err := queries.CountActiveWMDTypes(ctx, input.ID)
+		if err != nil {
+			return db.WmdGroup{}, err
+		}
+		if activeTypes > 0 {
+			return db.WmdGroup{}, ErrWMDGroupHasActiveTypes
+		}
+	}
+
+	group, err := queries.UpdateWMDGroup(ctx, input)
+	if err != nil {
+		return db.WmdGroup{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return db.WmdGroup{}, err
+	}
 	return group, nil
 }

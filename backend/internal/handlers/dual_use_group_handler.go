@@ -126,6 +126,9 @@ func (h *DualUseGroupHandler) Update(
 			http.Error(w, "Không tìm thấy nhóm", http.StatusNotFound)
 			return
 		}
+		if writeDualUseGroupUpdateError(w, err) {
+			return
+		}
 		dualUseDBError(w, err)
 		return
 	}
@@ -211,4 +214,75 @@ func dualUseConstraintMessage(pgErr *pgconn.PgError) string {
 	}
 
 	return "Dữ liệu nhóm hàng hóa vượt quá giới hạn lưu trữ"
+}
+
+func (h *DualUseGroupHandler) Delete(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	// 1. Lấy ID từ URL
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+
+	if err != nil || id <= 0 {
+		http.Error(w, "ID không hợp lệ", http.StatusBadRequest)
+		return
+	}
+
+	// 2. Gọi Repository để xóa
+	rows, err := h.repo.Delete(r.Context(), id)
+
+	if err != nil {
+		if writeDualUseGroupDeleteError(w, err) {
+			return
+		}
+
+		var pgErr *pgconn.PgError
+
+		// Có khóa ngoại tham chiếu
+		if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+			http.Error(
+				w,
+				"Nhóm đang có dữ liệu liên kết, không thể xóa",
+				http.StatusConflict,
+			)
+			return
+		}
+
+		log.Printf("DeleteDualUseGroup: %v", err)
+		http.Error(
+			w,
+			"Có lỗi hệ thống, vui lòng thử lại",
+			http.StatusInternalServerError,
+		)
+		return
+	}
+
+	// 3. Không xóa được bản ghi nào
+	if rows == 0 {
+		http.Error(w, "Không tìm thấy nhóm", http.StatusNotFound)
+		return
+	}
+
+	// 4. Xóa thành công
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func writeDualUseGroupUpdateError(w http.ResponseWriter, err error) bool {
+	if errors.Is(err, repositories.ErrDualUseGroupHasActiveGoods) {
+		http.Error(w, "Không thể ngừng sử dụng nhóm khi còn hàng hóa đang hoạt động; hãy xử lý hàng hóa trước", http.StatusConflict)
+		return true
+	}
+	return false
+}
+
+func writeDualUseGroupDeleteError(w http.ResponseWriter, err error) bool {
+	if errors.Is(err, pgx.ErrNoRows) {
+		http.Error(w, "Không tìm thấy nhóm", http.StatusNotFound)
+		return true
+	}
+	if errors.Is(err, repositories.ErrDualUseGroupHasGoods) {
+		http.Error(w, "Nhóm đang có hàng hóa liên kết, không thể xóa", http.StatusConflict)
+		return true
+	}
+	return false
 }

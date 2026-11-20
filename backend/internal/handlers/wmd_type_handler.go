@@ -210,6 +210,9 @@ func (h *WMDTypeHandler) Create(
 	created, err := h.repo.Create(r.Context(), params)
 
 	if err != nil {
+		if writeWMDTypeCreateGroupError(w, err) {
+			return
+		}
 
 		var pgErr *pgconn.PgError
 
@@ -417,6 +420,9 @@ func (h *WMDTypeHandler) Update(
 	updated, err := h.repo.Update(r.Context(), params)
 
 	if err != nil {
+		if writeWMDTypeUpdateGroupError(w, err) {
+			return
+		}
 
 		// Không tìm thấy ID cần sửa.
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -503,4 +509,28 @@ func wmdTypeConstraintMessage(pgErr *pgconn.PgError) string {
 	}
 
 	return "Dữ liệu loại VKHDHL không đáp ứng giới hạn lưu trữ"
+}
+
+func writeWMDTypeCreateGroupError(w http.ResponseWriter, err error) bool {
+	if errors.Is(err, repositories.ErrWMDGroupNotFound) {
+		http.Error(w, "Không tìm thấy nhóm phân loại được chọn", http.StatusBadRequest)
+		return true
+	}
+	if errors.Is(err, repositories.ErrWMDGroupInactive) {
+		http.Error(w, "Nhóm phân loại đã ngừng sử dụng, không thể thêm loại VKHDHL", http.StatusConflict)
+		return true
+	}
+	return false
+}
+
+func writeWMDTypeUpdateGroupError(w http.ResponseWriter, err error) bool {
+	if errors.Is(err, repositories.ErrWMDGroupNotFound) {
+		http.Error(w, "Không tìm thấy nhóm phân loại được chọn", http.StatusBadRequest)
+		return true
+	}
+	if errors.Is(err, repositories.ErrWMDGroupInactive) {
+		http.Error(w, "Nhóm phân loại đã ngừng sử dụng, không thể chuyển hoặc kích hoạt loại VKHDHL", http.StatusConflict)
+		return true
+	}
+	return false
 }

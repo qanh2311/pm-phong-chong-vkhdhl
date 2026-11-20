@@ -145,6 +145,7 @@ func (repo *DocumentRepository) Update(
 			description = $3,
 			updated_at = NOW()
 		WHERE id = $4
+		  AND deleted_at IS NULL
 		RETURNING id, document_type_id, title, description
 	`,
 		input.DocumentTypeID,

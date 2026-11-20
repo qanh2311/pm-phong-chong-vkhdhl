@@ -11,6 +11,34 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countActiveDualUseGoods = `-- name: CountActiveDualUseGoods :one
+SELECT count(*)::bigint
+FROM dual_use_good
+WHERE group_id = $1
+  AND is_active = TRUE
+  AND deleted_at IS NULL
+`
+
+func (q *Queries) CountActiveDualUseGoods(ctx context.Context, groupID int64) (int64, error) {
+	row := q.db.QueryRow(ctx, countActiveDualUseGoods, groupID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const countDualUseGoods = `-- name: CountDualUseGoods :one
+SELECT count(*)::bigint
+FROM dual_use_good
+WHERE group_id = $1
+`
+
+func (q *Queries) CountDualUseGoods(ctx context.Context, groupID int64) (int64, error) {
+	row := q.db.QueryRow(ctx, countDualUseGoods, groupID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createDualUseGroup = `-- name: CreateDualUseGroup :one
 INSERT INTO dual_use_group (
     code, name, description, is_active
@@ -47,6 +75,22 @@ func (q *Queries) CreateDualUseGroup(ctx context.Context, arg CreateDualUseGroup
 	return i, err
 }
 
+const deleteDualUseGroup = `-- name: DeleteDualUseGroup :execrows
+
+DELETE FROM dual_use_group AS g
+WHERE g.id = $1
+  AND g.deleted_at IS NULL
+`
+
+// delete
+func (q *Queries) DeleteDualUseGroup(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteDualUseGroup, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getDualUseGroup = `-- name: GetDualUseGroup :one
 SELECT id, code, name, description, is_active, created_at, updated_at, deleted_at FROM dual_use_group
 WHERE id = $1 AND deleted_at IS NULL
@@ -54,6 +98,28 @@ WHERE id = $1 AND deleted_at IS NULL
 
 func (q *Queries) GetDualUseGroup(ctx context.Context, id int64) (DualUseGroup, error) {
 	row := q.db.QueryRow(ctx, getDualUseGroup, id)
+	var i DualUseGroup
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.Name,
+		&i.Description,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const getDualUseGroupForUpdate = `-- name: GetDualUseGroupForUpdate :one
+SELECT id, code, name, description, is_active, created_at, updated_at, deleted_at FROM dual_use_group
+WHERE id = $1 AND deleted_at IS NULL
+FOR UPDATE
+`
+
+func (q *Queries) GetDualUseGroupForUpdate(ctx context.Context, id int64) (DualUseGroup, error) {
+	row := q.db.QueryRow(ctx, getDualUseGroupForUpdate, id)
 	var i DualUseGroup
 	err := row.Scan(
 		&i.ID,

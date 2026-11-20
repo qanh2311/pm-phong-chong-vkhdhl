@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import { apiErrorMessage } from "../../apiError";
 
 // =====================================
 // 1. KIỂU DỮ LIỆU
@@ -52,6 +53,10 @@ export default function DualUseGroupsPage() {
 
   // Popup xem chi tiết
   const [detail, setDetail] = useState<DualUseGroup | null>(null);
+
+const [deleteTarget, setDeleteTarget] = useState<DualUseGroup | null>(null);
+const [deleting, setDeleting] = useState(false);
+const [deleteError, setDeleteError] = useState("");
 
   // =====================================
   // 3. GET - TẢI DANH SÁCH
@@ -185,13 +190,9 @@ export default function DualUseGroupsPage() {
       });
 
       if (!response.ok) {
-        const message =
-          response.headers.get("content-type")?.split(";")[0].trim() ===
-          "text/plain"
-            ? (await response.text()).trim()
-            : "";
-
-        throw new Error(message || "Không thể lưu nhóm hàng hóa");
+        throw new Error(
+          await apiErrorMessage(response, "Không thể lưu nhóm hàng hóa"),
+        );
       }
 
       setFormOpen(false);
@@ -207,6 +208,38 @@ export default function DualUseGroupsPage() {
       setSaving(false);
     }
   }
+
+
+async function deleteGroup() {
+  if (!deleteTarget || deleting) return;
+
+  setDeleting(true);
+  setDeleteError("");
+
+  try {
+    const response = await fetch(`/api/dual-use-groups/${deleteTarget.id}`, {
+      method: "DELETE",
+    });
+
+    if (!response.ok) {
+      throw new Error(
+        await apiErrorMessage(response, "Không thể xóa nhóm hàng hóa"),
+      );
+    }
+
+    // Xóa thành công
+    setDeleteTarget(null);
+    setNotice("Xóa nhóm hàng hóa thành công.");
+
+    // Tải lại danh sách từ PostgreSQL
+    setRefreshKey((key) => key + 1);
+  } catch (err) {
+    setDeleteError(err instanceof Error ? err.message : "Có lỗi xảy ra");
+  } finally {
+    setDeleting(false);
+  }
+}
+
 
   // =====================================
   // 7. GIAO DIỆN
@@ -329,6 +362,19 @@ export default function DualUseGroupsPage() {
                             onClick={() => openEdit(item)}
                           >
                             Sửa
+                          </button>
+
+                          <button
+                            type="button"
+                            className="delete-file-btn"
+                            disabled={saving || deleting}
+                            onClick={() => {
+                              setDeleteTarget(item);
+                              setDeleteError("");
+                              setNotice("");
+                            }}
+                          >
+                            Xóa
                           </button>
                         </div>
                       </td>
@@ -467,6 +513,54 @@ export default function DualUseGroupsPage() {
                 onClick={() => setDetail(null)}
               >
                 Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {deleteTarget && (
+        <div className="modal-overlay">
+          <div
+            className="entry-form"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-group-title"
+          >
+            <h3 id="delete-group-title">Xác nhận xóa nhóm</h3>
+
+            <p>
+              Bạn có chắc chắn muốn xóa nhóm{" "}
+              <strong>{deleteTarget.name}</strong> không?
+            </p>
+
+            <p style={{ color: "#dc2626", fontSize: 13 }}>
+              Nhóm sẽ bị xóa vĩnh viễn và không thể khôi phục.
+            </p>
+
+            {deleteError && (
+              <p className="error-message" role="alert">
+                {deleteError}
+              </p>
+            )}
+
+            <div className="form-actions">
+              <button
+                type="button"
+                className="refresh-btn secondary-btn"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+              >
+                Hủy
+              </button>
+
+              <button
+                type="button"
+                className="delete-file-btn"
+                disabled={deleting}
+                onClick={() => void deleteGroup()}
+              >
+                {deleting ? "Đang xóa..." : "Xóa vĩnh viễn"}
               </button>
             </div>
           </div>

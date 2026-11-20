@@ -6,17 +6,20 @@ import (
 	"example.com/pm-phong-chong-vkhdhl/backend/internal/db"
 	"example.com/pm-phong-chong-vkhdhl/backend/internal/models"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // 1. Khai báo Repository.
 type DualUseGroupRepository struct {
 	queries *db.Queries
+	pool    *pgxpool.Pool
 }
 
 // 2. Khởi tạo Repository.
-func NewDualUseGroupRepository(q *db.Queries) *DualUseGroupRepository {
-	return &DualUseGroupRepository{queries: q}
+func NewDualUseGroupRepository(q *db.Queries, pool *pgxpool.Pool) *DualUseGroupRepository {
+	return &DualUseGroupRepository{queries: q, pool: pool}
 }
 
 // 3. GET - Danh sách.
@@ -53,13 +56,41 @@ func (r *DualUseGroupRepository) Update(
 	id int64,
 	input models.DualUseGroupRequest,
 ) (db.DualUseGroup, error) {
-	return r.queries.UpdateDualUseGroup(ctx, db.UpdateDualUseGroupParams{
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return db.DualUseGroup{}, err
+	}
+	defer tx.Rollback(ctx)
+
+	queries := r.queries.WithTx(tx)
+	current, err := queries.GetDualUseGroupForUpdate(ctx, id)
+	if err != nil {
+		return db.DualUseGroup{}, err
+	}
+	if current.IsActive && !input.IsActive {
+		activeGoods, err := queries.CountActiveDualUseGoods(ctx, id)
+		if err != nil {
+			return db.DualUseGroup{}, err
+		}
+		if activeGoods > 0 {
+			return db.DualUseGroup{}, ErrDualUseGroupHasActiveGoods
+		}
+	}
+
+	updated, err := queries.UpdateDualUseGroup(ctx, db.UpdateDualUseGroupParams{
 		ID:          id,
 		Code:        input.Code,
 		Name:        input.Name,
 		Description: dualUseDescription(input.Description),
 		IsActive:    input.IsActive,
 	})
+	if err != nil {
+		return db.DualUseGroup{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return db.DualUseGroup{}, err
+	}
+	return updated, nil
 }
 
 // 7. Chuyển mô tả sang kiểu PostgreSQL.
@@ -68,4 +99,39 @@ func dualUseDescription(s string) pgtype.Text {
 		String: s,
 		Valid:  s != "",
 	}
+}
+
+func (r *DualUseGroupRepository) Delete(
+	ctx context.Context,
+	id int64,
+) (int64, error) {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback(ctx)
+
+	queries := r.queries.WithTx(tx)
+	if _, err := queries.GetDualUseGroupForUpdate(ctx, id); err != nil {
+		return 0, err
+	}
+	goods, err := queries.CountDualUseGoods(ctx, id)
+	if err != nil {
+		return 0, err
+	}
+	if goods > 0 {
+		return 0, ErrDualUseGroupHasGoods
+	}
+
+	rows, err := queries.DeleteDualUseGroup(ctx, id)
+	if err != nil {
+		return 0, err
+	}
+	if rows == 0 {
+		return 0, pgx.ErrNoRows
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, err
+	}
+	return rows, nil
 }

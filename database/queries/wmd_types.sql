@@ -49,6 +49,13 @@ VALUES (
 )
 RETURNING *;
 
+-- name: GetWMDTypeForUpdate :one
+SELECT id, group_id, is_active
+FROM wmd_type
+WHERE id = $1
+  AND deleted_at IS NULL
+FOR UPDATE;
+
 -- ==========================================
 -- UC2: CẬP NHẬT LOẠI VKHDHL
 -- ==========================================

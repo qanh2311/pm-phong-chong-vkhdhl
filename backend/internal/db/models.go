@@ -5,6 +5,8 @@
 package db
 
 import (
+	"net/netip"
+
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -16,6 +18,60 @@ type AuditLog struct {
 	TargetID    int64              `json:"target_id"`
 	Details     []byte             `json:"details"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	IpAddress   *netip.Addr        `json:"ip_address"`
+	UserAgent   pgtype.Text        `json:"user_agent"`
+}
+
+type Country struct {
+	ID        int64              `json:"id"`
+	Code      string             `json:"code"`
+	Name      string             `json:"name"`
+	NameEn    pgtype.Text        `json:"name_en"`
+	IsActive  bool               `json:"is_active"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt pgtype.Timestamptz `json:"deleted_at"`
+}
+
+type Department struct {
+	ID          int64              `json:"id"`
+	ParentID    pgtype.Int8        `json:"parent_id"`
+	Code        string             `json:"code"`
+	Name        string             `json:"name"`
+	Description pgtype.Text        `json:"description"`
+	SortOrder   int32              `json:"sort_order"`
+	IsActive    bool               `json:"is_active"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt   pgtype.Timestamptz `json:"deleted_at"`
+}
+
+type DesignatedEntity struct {
+	ID               int64              `json:"id"`
+	EntityType       string             `json:"entity_type"`
+	ActivityType     string             `json:"activity_type"`
+	Name             string             `json:"name"`
+	CountryID        pgtype.Int8        `json:"country_id"`
+	LegalDocumentID  pgtype.Int8        `json:"legal_document_id"`
+	DateOfBirth      pgtype.Date        `json:"date_of_birth"`
+	PlaceOfBirth     pgtype.Text        `json:"place_of_birth"`
+	IdentificationNo pgtype.Text        `json:"identification_no"`
+	Address          pgtype.Text        `json:"address"`
+	Reason           pgtype.Text        `json:"reason"`
+	DesignatedDate   pgtype.Date        `json:"designated_date"`
+	DelistedDate     pgtype.Date        `json:"delisted_date"`
+	Status           string             `json:"status"`
+	CreatedBy        pgtype.Int8        `json:"created_by"`
+	UpdatedBy        pgtype.Int8        `json:"updated_by"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt        pgtype.Timestamptz `json:"deleted_at"`
+}
+
+type DesignatedEntityAlias struct {
+	ID                 int64  `json:"id"`
+	DesignatedEntityID int64  `json:"designated_entity_id"`
+	Alias              string `json:"alias"`
 }
 
 type Document struct {
@@ -25,6 +81,9 @@ type Document struct {
 	Description    pgtype.Text        `json:"description"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	CreatedBy      pgtype.Int8        `json:"created_by"`
+	UpdatedBy      pgtype.Int8        `json:"updated_by"`
+	DeletedAt      pgtype.Timestamptz `json:"deleted_at"`
 }
 
 type DocumentFile struct {
@@ -37,6 +96,7 @@ type DocumentFile struct {
 	Status         string             `json:"status"`
 	ReplacesFileID pgtype.Int8        `json:"replaces_file_id"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UploadedBy     pgtype.Int8        `json:"uploaded_by"`
 }
 
 type DocumentType struct {
@@ -44,6 +104,36 @@ type DocumentType struct {
 	Name        string             `json:"name"`
 	Description pgtype.Text        `json:"description"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	IsActive    bool               `json:"is_active"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt   pgtype.Timestamptz `json:"deleted_at"`
+}
+
+type DocumentWmdType struct {
+	DocumentID int64 `json:"document_id"`
+	WmdTypeID  int64 `json:"wmd_type_id"`
+}
+
+type DualUseGood struct {
+	ID             int64              `json:"id"`
+	GroupID        int64              `json:"group_id"`
+	Code           string             `json:"code"`
+	Name           string             `json:"name"`
+	OtherNames     pgtype.Text        `json:"other_names"`
+	HsCode         pgtype.Text        `json:"hs_code"`
+	Description    pgtype.Text        `json:"description"`
+	Specifications pgtype.Text        `json:"specifications"`
+	IsActive       bool               `json:"is_active"`
+	CreatedBy      pgtype.Int8        `json:"created_by"`
+	UpdatedBy      pgtype.Int8        `json:"updated_by"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt      pgtype.Timestamptz `json:"deleted_at"`
+}
+
+type DualUseGoodWmdType struct {
+	DualUseGoodID int64 `json:"dual_use_good_id"`
+	WmdTypeID     int64 `json:"wmd_type_id"`
 }
 
 type DualUseGroup struct {
@@ -55,6 +145,127 @@ type DualUseGroup struct {
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
 	DeletedAt   pgtype.Timestamptz `json:"deleted_at"`
+}
+
+type IssuingAuthority struct {
+	ID          int64              `json:"id"`
+	CountryID   pgtype.Int8        `json:"country_id"`
+	Code        string             `json:"code"`
+	Name        string             `json:"name"`
+	Description pgtype.Text        `json:"description"`
+	IsActive    bool               `json:"is_active"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt   pgtype.Timestamptz `json:"deleted_at"`
+}
+
+type LegalDocType struct {
+	ID          int64              `json:"id"`
+	Code        string             `json:"code"`
+	Name        string             `json:"name"`
+	Description pgtype.Text        `json:"description"`
+	IsActive    bool               `json:"is_active"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt   pgtype.Timestamptz `json:"deleted_at"`
+}
+
+type LegalDocument struct {
+	ID                 int64              `json:"id"`
+	Scope              string             `json:"scope"`
+	LegalDocTypeID     int64              `json:"legal_doc_type_id"`
+	IssuingAuthorityID pgtype.Int8        `json:"issuing_authority_id"`
+	CountryID          pgtype.Int8        `json:"country_id"`
+	DocumentNumber     pgtype.Text        `json:"document_number"`
+	Title              string             `json:"title"`
+	Summary            pgtype.Text        `json:"summary"`
+	IssuedDate         pgtype.Date        `json:"issued_date"`
+	EffectiveDate      pgtype.Date        `json:"effective_date"`
+	ExpiryDate         pgtype.Date        `json:"expiry_date"`
+	Status             string             `json:"status"`
+	CreatedBy          pgtype.Int8        `json:"created_by"`
+	UpdatedBy          pgtype.Int8        `json:"updated_by"`
+	CreatedAt          pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt          pgtype.Timestamptz `json:"deleted_at"`
+}
+
+type LegalDocumentFile struct {
+	ID              int64              `json:"id"`
+	LegalDocumentID int64              `json:"legal_document_id"`
+	OriginalName    string             `json:"original_name"`
+	StoragePath     string             `json:"storage_path"`
+	MimeType        string             `json:"mime_type"`
+	SizeBytes       int64              `json:"size_bytes"`
+	Status          string             `json:"status"`
+	ReplacesFileID  pgtype.Int8        `json:"replaces_file_id"`
+	UploadedBy      pgtype.Int8        `json:"uploaded_by"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+}
+
+type Permission struct {
+	ID          int64              `json:"id"`
+	Code        string             `json:"code"`
+	Name        string             `json:"name"`
+	Module      string             `json:"module"`
+	Description pgtype.Text        `json:"description"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
+type Role struct {
+	ID          int64              `json:"id"`
+	Code        string             `json:"code"`
+	Name        string             `json:"name"`
+	Description pgtype.Text        `json:"description"`
+	IsSystem    bool               `json:"is_system"`
+	IsActive    bool               `json:"is_active"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt   pgtype.Timestamptz `json:"deleted_at"`
+}
+
+type RolePermission struct {
+	RoleID       int64              `json:"role_id"`
+	PermissionID int64              `json:"permission_id"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+}
+
+type User struct {
+	ID                 int64              `json:"id"`
+	DepartmentID       pgtype.Int8        `json:"department_id"`
+	Username           string             `json:"username"`
+	PasswordHash       string             `json:"password_hash"`
+	FullName           string             `json:"full_name"`
+	Email              pgtype.Text        `json:"email"`
+	Phone              pgtype.Text        `json:"phone"`
+	JobTitle           pgtype.Text        `json:"job_title"`
+	Status             string             `json:"status"`
+	LockedAt           pgtype.Timestamptz `json:"locked_at"`
+	FailedLoginCount   int32              `json:"failed_login_count"`
+	MustChangePassword bool               `json:"must_change_password"`
+	PasswordChangedAt  pgtype.Timestamptz `json:"password_changed_at"`
+	LastLoginAt        pgtype.Timestamptz `json:"last_login_at"`
+	CreatedAt          pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt          pgtype.Timestamptz `json:"deleted_at"`
+}
+
+type UserRole struct {
+	UserID     int64              `json:"user_id"`
+	RoleID     int64              `json:"role_id"`
+	AssignedBy pgtype.Int8        `json:"assigned_by"`
+	AssignedAt pgtype.Timestamptz `json:"assigned_at"`
+}
+
+type UserSession struct {
+	ID               int64              `json:"id"`
+	UserID           int64              `json:"user_id"`
+	RefreshTokenHash string             `json:"refresh_token_hash"`
+	IpAddress        *netip.Addr        `json:"ip_address"`
+	UserAgent        pgtype.Text        `json:"user_agent"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	ExpiresAt        pgtype.Timestamptz `json:"expires_at"`
+	RevokedAt        pgtype.Timestamptz `json:"revoked_at"`
 }
 
 type WmdGroup struct {
