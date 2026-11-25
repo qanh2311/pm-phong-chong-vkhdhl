@@ -1,29 +1,86 @@
 import { useState } from "react";
+import {
+  Navigate,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import DashboardLayout from "./layouts/DashboardLayout";
 import DocumentTypesPage from "./pages/documents/DocumentTypesPage";
 import DocumentsPage from "./pages/documents/DocumentsPage";
 import WMDGroupsPage from "./pages/wmd/WMDGroupsPage";
 import WMDTypesPage from "./pages/wmd/WMDTypesPage";
 import DualUseGroupsPage from "./pages/dualUse/DualUseGroupsPage";
-
-
-import "./App.css";
 import DualUseGoodsPage from "./pages/dualUse/DualUseGoodsPage";
 import LoginPage, { type LoginUser } from "./pages/LoginPage";
+import "./App.css";
+
+const pageRoutes: Record<string, string> = {
+  dashboard: "/dashboard",
+  "document-types": "/document-types",
+  documents: "/documents",
+  "wmd-groups": "/wmd-groups",
+  "wmd-types": "/wmd-types",
+  "dual-use-groups": "/dual-use-groups",
+  "dual-use-goods": "/dual-use-goods",
+};
+
+const pageTitles: Record<string, string> = {
+  dashboard: "Tổng quan",
+  "document-types": "Quản lý loại tài liệu",
+  documents: "Quản lý tài liệu kỹ thuật",
+  "wmd-groups": "Quản lý nhóm phân loại VKHDHL",
+  "wmd-types": "Quản lý loại VKHDHL",
+  "dual-use-groups": "Quản lý nhóm hàng hóa lưỡng dụng",
+  "dual-use-goods": "Quản lý hàng hóa lưỡng dụng",
+};
+
+function readStoredUser(): LoginUser | null {
+  const stored = sessionStorage.getItem("login_user");
+  if (!stored) return null;
+
+  try {
+    return JSON.parse(stored) as LoginUser;
+  } catch {
+    sessionStorage.removeItem("login_user");
+    sessionStorage.removeItem("access_token");
+    return null;
+  }
+}
+
+function AuthenticatedLayout({
+  user,
+  onLogout,
+}: {
+  user: LoginUser;
+  onLogout: () => void;
+}) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const currentPage =
+    Object.entries(pageRoutes).find(([, path]) => path === location.pathname)?.[0] ??
+    "not-found";
+
+  return (
+    <DashboardLayout
+      title={pageTitles[currentPage] ?? "Trang chưa có"}
+      currentPage={currentPage}
+      onNavigate={(page) => {
+        const path = pageRoutes[page];
+        if (path) navigate(path);
+      }}
+      onLogout={onLogout}
+      user={user}
+    >
+      <Outlet />
+    </DashboardLayout>
+  );
+}
 
 function App() {
-  const [page, setPage] = useState("dashboard");
-  const [user, setUser] = useState<LoginUser | null>(() => {
-    const stored = sessionStorage.getItem("login_user");
-    if (!stored) return null;
-    try {
-      return JSON.parse(stored) as LoginUser;
-    } catch {
-      sessionStorage.removeItem("login_user");
-      sessionStorage.removeItem("access_token");
-      return null;
-    }
-  });
+  const [user, setUser] = useState<LoginUser | null>(readStoredUser);
 
   const handleLogin = (nextUser: LoginUser, accessToken: string) => {
     sessionStorage.setItem("login_user", JSON.stringify(nextUser));
@@ -37,47 +94,56 @@ function App() {
     setUser(null);
   };
 
-  if (!user) {
-    return <LoginPage onLogin={handleLogin} />;
-  }
-
-  const titles: Record<string, string> = {
-    dashboard: "Tổng quan",
-    "document-types": "Quản lý loại tài liệu",
-    documents: "Quản lý tài liệu kỹ thuật",
-    "wmd-groups": "Quản lý nhóm phân loại VKHDHL",
-    "wmd-types": "Quản lý loại VKHDHL",
-    "dual-use-groups": "Quản lý nhóm hàng hóa lưỡng dụng",
-    "dual-use-goods":"Quản lý hàng hóa lưỡng dụng"
-  };
-
   return (
-    <DashboardLayout
-      title={titles[page] ?? "Trang chưa có"}
-      currentPage={page}
-      onNavigate={setPage}
-      onLogout={handleLogout}
-      user={user}
-    >
-      {page === "document-types" ? (
-        <DocumentTypesPage />
-      ) : page === "documents" ? (
-        <DocumentsPage />
-      ) : page === "wmd-groups" ? (
-        <WMDGroupsPage />
-      ) : page === "wmd-types" ? (
-        <WMDTypesPage />
-      ) : page === "dual-use-groups" ? (
-        <DualUseGroupsPage />
-      ) : page === "dual-use-goods" ? (
-        <DualUseGoodsPage/>
-      ) : (
-        <section className="content-card">
-          <h2>{titles[page]}</h2>
-          <p>Nội dung trang này sẽ được phát triển sau.</p>
-        </section>
-      )}
-    </DashboardLayout>
+    <Routes>
+      <Route
+        path="/login"
+        element={
+          user ? (
+            <Navigate to="/dashboard" replace />
+          ) : (
+            <LoginPage onLogin={handleLogin} />
+          )
+        }
+      />
+      <Route
+        element={user ? <Outlet /> : <Navigate to="/login" replace />}
+      >
+        <Route
+          element={
+            user ? (
+              <AuthenticatedLayout user={user} onLogout={handleLogout} />
+            ) : null
+          }
+        >
+          <Route index element={<Navigate to="/dashboard" replace />} />
+          <Route
+            path="dashboard"
+            element={
+              <section className="content-card">
+                <h2>Tổng quan</h2>
+                <p>Nội dung trang này sẽ được phát triển sau.</p>
+              </section>
+            }
+          />
+          <Route path="document-types" element={<DocumentTypesPage />} />
+          <Route path="documents" element={<DocumentsPage />} />
+          <Route path="wmd-groups" element={<WMDGroupsPage />} />
+          <Route path="wmd-types" element={<WMDTypesPage />} />
+          <Route path="dual-use-groups" element={<DualUseGroupsPage />} />
+          <Route path="dual-use-goods" element={<DualUseGoodsPage />} />
+          <Route
+            path="*"
+            element={
+              <section className="content-card">
+                <h2>Không tìm thấy trang</h2>
+                <p>Đường dẫn bạn truy cập không tồn tại.</p>
+              </section>
+            }
+          />
+        </Route>
+      </Route>
+    </Routes>
   );
 }
 
