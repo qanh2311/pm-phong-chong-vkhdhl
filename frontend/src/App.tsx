@@ -9,9 +9,37 @@ import DualUseGroupsPage from "./pages/dualUse/DualUseGroupsPage";
 
 import "./App.css";
 import DualUseGoodsPage from "./pages/dualUse/DualUseGoodsPage";
+import LoginPage, { type LoginUser } from "./pages/LoginPage";
 
 function App() {
   const [page, setPage] = useState("dashboard");
+  const [user, setUser] = useState<LoginUser | null>(() => {
+    const stored = sessionStorage.getItem("login_user");
+    if (!stored) return null;
+    try {
+      return JSON.parse(stored) as LoginUser;
+    } catch {
+      sessionStorage.removeItem("login_user");
+      sessionStorage.removeItem("access_token");
+      return null;
+    }
+  });
+
+  const handleLogin = (nextUser: LoginUser, accessToken: string) => {
+    sessionStorage.setItem("login_user", JSON.stringify(nextUser));
+    sessionStorage.setItem("access_token", accessToken);
+    setUser(nextUser);
+  };
+
+  const handleLogout = () => {
+    sessionStorage.removeItem("login_user");
+    sessionStorage.removeItem("access_token");
+    setUser(null);
+  };
+
+  if (!user) {
+    return <LoginPage onLogin={handleLogin} />;
+  }
 
   const titles: Record<string, string> = {
     dashboard: "Tổng quan",
@@ -28,6 +56,8 @@ function App() {
       title={titles[page] ?? "Trang chưa có"}
       currentPage={page}
       onNavigate={setPage}
+      onLogout={handleLogout}
+      user={user}
     >
       {page === "document-types" ? (
         <DocumentTypesPage />

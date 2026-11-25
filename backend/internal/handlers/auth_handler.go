@@ -2,7 +2,9 @@ package handlers
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"net/http"
 	"strings"
 	"time"
 
@@ -20,16 +22,19 @@ var ErrInvalidLogin = errors.New(
 type AuthHandler struct {
 	repo 		*repositories.UserRepository
 	sessionRepo *repositories.UserSessionRepository
+	jwtKey		[]byte
 }
 
 // Constructor
 func NewAuthHandler(
 	userRepo 		*repositories.UserRepository,
 	sessionRepo *repositories.UserSessionRepository,
+	jwtKey	[]byte,
 ) *AuthHandler {
 	return &AuthHandler{
 		repo: 	  	 userRepo,
 		sessionRepo: sessionRepo,
+		jwtKey:		append([]byte(nil), jwtKey...),
 	}
 }
 
@@ -104,4 +109,68 @@ func (h *AuthHandler) createSession(
 
 	// 4. Trả token và thông tin phiên
 	return token, session, nil
+}
+
+// Login xử lý đăng nhập và trả access token cho frontend.
+func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+
+	var input models.LoginRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		_ = json.NewEncoder(w).Encode(map[string]string{"error": "Dữ liệu đăng nhập không hợp lệ"})
+		return
+	}
+
+	user, err := h.authenticate(r.Context(), input)
+	if err != nil {
+		status := http.StatusInternalServerError
+		if errors.Is(err, ErrInvalidLogin) {
+			status = http.StatusUnauthorized
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+		return
+	}
+
+	expiresAt := time.Now().Add(7 * 24 * time.Hour)
+	refreshToken, session, err := h.createSession(r.Context(), user.ID, expiresAt)
+	if err != nil {
+		http.Error(w, `{"error":"Không thể tạo phiên đăng nhập"}`, http.StatusInternalServerError)
+		return
+	}
+
+	accessToken, err := generateAccessToken(user.ID, session.ID, h.jwtKey)
+	if err != nil {
+		http.Error(w, `{"error":"Không thể tạo token đăng nhập"}`, http.StatusInternalServerError)
+		return
+	}
+
+	http.SetCookie(w, &http.Cookie{
+		Name:     "refresh_token",
+		Value:    refreshToken,
+		Path:     "/",
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+		Expires:  expiresAt,
+	})
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_ = json.NewEncoder(w).Encode(models.LoginResponse{
+		AccessToken: accessToken,
+		TokenType:   "Bearer",
+		ExpiresIn:   900,
+		User: models.LoginProfile{
+			ID:                 user.ID,
+			Username:           user.Username,
+			FullName:           user.Fullname,
+			MustChangePassword: user.MustChangePassword,
+		},
+	})
 }

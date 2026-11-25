@@ -98,6 +98,11 @@ func main() {
 		dualUseGoodRepo,
 	)
 
+	// 4.7. Đăng nhập người dùng
+	userRepo := repositories.NewUserRepository(queries)
+	sessionRepo := repositories.NewUserSessionRepository(queries)
+	authHandler := handlers.NewAuthHandler(userRepo, sessionRepo, jwtKey)
+
 	// =====================================
 	// 5. KHỞI TẠO HTTP ROUTER
 	// =====================================
@@ -114,6 +119,9 @@ func main() {
 	) {
 		w.Write([]byte("Server OK"))
 	})
+
+	// API đăng nhập
+	mux.HandleFunc("POST /api/login", authHandler.Login)
 
 	// =====================================
 	// 7. API QUẢN LÝ LOẠI TÀI LIỆU

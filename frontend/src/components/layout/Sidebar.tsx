@@ -1,10 +1,12 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
+import type { LoginUser } from "../../pages/LoginPage";
 
 type SidebarProps = {
   currentPage: string;
   onNavigate: (page: string) => void;
   onLogout?: () => void;
+  user: LoginUser;
 };
 
 type MenuItem = {
@@ -171,6 +173,7 @@ export default function Sidebar({
   currentPage,
   onNavigate,
   onLogout,
+  user,
 }: SidebarProps) {
   // Trạng thái mở/đóng từng section (Accordion). Mặc định tất cả đều mở
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
@@ -288,8 +291,8 @@ export default function Sidebar({
             <span className="user-status-dot" title="Đang trực tuyến" />
           </div>
           <div className="user-info">
-            <p className="user-name">Quản trị viên</p>
-            <p className="user-role">admin@vkhdhl.gov.vn</p>
+            <p className="user-name">{user.full_name || user.username}</p>
+            <p className="user-role">{user.username}</p>
           </div>
         </div>
 

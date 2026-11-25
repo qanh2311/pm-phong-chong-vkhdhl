@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Sidebar from "../components/layout/Sidebar";
 import Topbar from "../components/layout/Topbar";
+import type { LoginUser } from "../pages/LoginPage";
 
 type DashboardLayoutProps = {
   children: ReactNode;
@@ -8,6 +9,7 @@ type DashboardLayoutProps = {
   currentPage: string;
   onNavigate: (page: string) => void;
   onLogout?: () => void;
+  user: LoginUser;
 };
 
 export default function DashboardLayout({
@@ -16,10 +18,11 @@ export default function DashboardLayout({
   currentPage,
   onNavigate,
   onLogout,
+  user,
 }: DashboardLayoutProps) {
   return (
     <div className="app-layout">
-      <Sidebar currentPage={currentPage} onNavigate={onNavigate} onLogout={onLogout} />
+      <Sidebar currentPage={currentPage} onNavigate={onNavigate} onLogout={onLogout} user={user} />
 
       <div className="main-area">
         <Topbar title={title} />
