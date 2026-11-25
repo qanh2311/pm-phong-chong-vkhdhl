@@ -2,8 +2,11 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"log"
 	"net/http"
+	"os"
+	"strings"
 
 	"example.com/pm-phong-chong-vkhdhl/backend/internal/database"
 	"example.com/pm-phong-chong-vkhdhl/backend/internal/db"
@@ -22,6 +25,25 @@ func main() {
 	if err := godotenv.Load(".env"); err != nil {
 		log.Println("Không tìm thấy .env, dùng biến môi trường hiện có")
 	}
+
+	// 1.1 Đọc khóa ký JWT
+	// Đọc khóa Base64 từ biến môi trường
+	jwtSecretBase64 := strings.TrimSpace(
+		os. Getenv("JWT_SECRET_BASE64"),
+	)
+
+	// Giải mã Base64 thành []byte
+	jwtKey, err := base64.StdEncoding.DecodeString(
+		jwtSecretBase64,
+	)
+
+	// Kiểm tra khóa có đúng 32 byte không
+	if err != nil || len(jwtKey) != 32 {
+		log.Fatal(
+			"JWT_SECRET_BASE64 không hợp lệ: yêu cầu khóa 32 byte được mã hóa Base64",
+		)
+	}
+
 
 	// =====================================
 	// 2. KẾT NỐI POSTGRESQL
