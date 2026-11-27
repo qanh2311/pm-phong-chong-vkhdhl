@@ -72,9 +72,9 @@ export default function WMDGroupsPage() {
           ? "Không tìm thấy nhóm phân loại với ID này."
           : "";
 
-  // ==========================================
+
   // 3. GET - TẢI DANH SÁCH TỪ BACKEND
-  // ==========================================
+
 
   useEffect(() => {
     const controller = new AbortController();

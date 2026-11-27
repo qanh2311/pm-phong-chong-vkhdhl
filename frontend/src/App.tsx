@@ -93,11 +93,30 @@ function App() {
     setUser(nextUser);
   };
 
-  const handleLogout = () => {
+  
+const handleLogout = async () => {
+  try {
+    // 1. Gọi backend để thu hồi session.
+    const response = await fetch("/api/logout", {
+      method: "POST",
+      credentials: "same-origin",
+    });
+
+    if (!response.ok) {
+      throw new Error("Không thể đăng xuất");
+    }
+
+    // 2. Xóa thông tin đăng nhập trên frontend.
     sessionStorage.removeItem("login_user");
     sessionStorage.removeItem("access_token");
+
+    // 3. Cập nhật trạng thái React.
     setUser(null);
-  };
+  } catch {
+    window.alert("Đăng xuất thất bại. Vui lòng kiểm tra kết nối và thử lại.");
+  }
+};
+
 
   return (
     <Routes>

@@ -7,7 +7,7 @@ package db
 
 import (
 	"context"
-
+	
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -89,5 +89,57 @@ func (q *Queries) GetActiveUserSession(ctx context.Context, arg GetActiveUserSes
 	row := q.db.QueryRow(ctx, getActiveUserSession, arg.SessionID, arg.UserID)
 	var i GetActiveUserSessionRow
 	err := row.Scan(&i.SessionID, &i.UserID, &i.MustChangePassword)
+	return i, err
+}
+
+const revokeUserSessionByRefreshHash = `-- name: RevokeUserSessionByRefreshHash :execrows
+UPDATE user_sessions
+SET revoked_at = NOW()
+WHERE refresh_token_hash = $1::varchar
+  AND revoked_at IS NULL
+`
+
+func (q *Queries) RevokeUserSessionByRefreshHash(ctx context.Context, tokenHash string) (int64, error) {
+	result, err := q.db.Exec(ctx, revokeUserSessionByRefreshHash, tokenHash)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const rotateUserSessionRefreshToken = `-- name: RotateUserSessionRefreshToken :one
+UPDATE user_sessions AS s
+SET refresh_token_hash = $1::varchar
+WHERE s.refresh_token_hash = $2::varchar
+  AND s.revoked_at IS NULL
+  AND s.expires_at > NOW()
+  AND EXISTS (
+      SELECT 1
+      FROM users AS u
+      WHERE u.id = s.user_id
+        AND u.status = 'active'
+        AND u.deleted_at IS NULL
+  )
+RETURNING
+    s.id,
+    s.user_id,
+    s.expires_at
+`
+
+type RotateUserSessionRefreshTokenParams struct {
+	NewTokenHash string `json:"new_token_hash"`
+	OldTokenHash string `json:"old_token_hash"`
+}
+
+type RotateUserSessionRefreshTokenRow struct {
+	ID        int64              `json:"id"`
+	UserID    int64              `json:"user_id"`
+	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
+}
+
+func (q *Queries) RotateUserSessionRefreshToken(ctx context.Context, arg RotateUserSessionRefreshTokenParams) (RotateUserSessionRefreshTokenRow, error) {
+	row := q.db.QueryRow(ctx, rotateUserSessionRefreshToken, arg.NewTokenHash, arg.OldTokenHash)
+	var i RotateUserSessionRefreshTokenRow
+	err := row.Scan(&i.ID, &i.UserID, &i.ExpiresAt)
 	return i, err
 }

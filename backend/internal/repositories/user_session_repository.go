@@ -3,7 +3,7 @@ package repositories
 import (
 	"context"
 	"time"
-
+	"errors"
 	"example.com/pm-phong-chong-vkhdhl/backend/internal/db"
 	"example.com/pm-phong-chong-vkhdhl/backend/internal/models"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -57,6 +57,75 @@ func (r *UserSessionRepository) Create(
 		ExpiresAt: 	session.ExpiresAt.Time,
 	}, nil
 }
+
+
+type RotatedSession struct {
+	ID        int64
+	UserID    int64
+	ExpiresAt time.Time
+}
+
+// RotateRefreshToken thay hash refresh token cũ bằng hash mới.
+func (r *UserSessionRepository) RotateRefreshToken(
+	ctx context.Context,
+	oldTokenHash string,
+	newTokenHash string,
+) (RotatedSession, error) {
+
+	// 1. Kiểm tra đầu vào.
+	if oldTokenHash == "" ||
+		newTokenHash == "" ||
+		oldTokenHash == newTokenHash {
+		return RotatedSession{},
+			errors.New("hash refresh token không hợp lệ")
+	}
+
+	// 2. Gọi truy vấn SQL đã được sqlc sinh ra.
+	row, err := r.queries.RotateUserSessionRefreshToken(
+		ctx,
+		db.RotateUserSessionRefreshTokenParams{
+			NewTokenHash: newTokenHash,
+			OldTokenHash: oldTokenHash,
+		},
+	)
+
+	if err != nil {
+		return RotatedSession{}, err
+	}
+
+	// 3. Trả thông tin phiên đăng nhập.
+	return RotatedSession{
+		ID:        row.ID,
+		UserID:    row.UserID,
+		ExpiresAt: row.ExpiresAt.Time,
+	}, nil
+}
+
+// RevokeSession thu hồi phiên đăng nhập.
+func (r *UserSessionRepository) RevokeSession(
+	ctx context.Context,
+	tokenHash string,
+) (bool, error) {
+
+	// 1. Kiểm tra đầu vào.
+	if tokenHash == "" {
+		return false, errors.New("hash refresh token không hợp lệ")
+	}
+
+	// 2. Thu hồi phiên trong PostgreSQL.
+	rowsAffected, err := r.queries.RevokeUserSessionByRefreshHash(
+		ctx,
+		tokenHash,
+	)
+
+	if err != nil {
+		return false, err
+	}
+
+	// 3. Trả true nếu có phiên được thu hồi.
+	return rowsAffected > 0, nil
+}
+
 
 // GetActive - Kiểm tra phiên bản đăng nhập còn hiệu lực
 func (r *UserSessionRepository) GetActive (

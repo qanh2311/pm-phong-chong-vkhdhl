@@ -7,7 +7,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
-
+	"crypto/sha256"
+	"encoding/hex"
 	"example.com/pm-phong-chong-vkhdhl/backend/internal/models"
 	"example.com/pm-phong-chong-vkhdhl/backend/internal/repositories"
 	"github.com/jackc/pgx/v5"
@@ -174,3 +175,134 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		},
 	})
 }
+
+
+func (h *AuthHandler) Refresh(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	// 1. Chỉ chấp nhận POST.
+	if r.Method != http.MethodPost {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+
+	// 2. Đọc refresh token từ HttpOnly cookie.
+	cookie, err := r.Cookie("refresh_token")
+	if err != nil || cookie.Value == "" {
+		http.Error(w, "Yêu cầu đăng nhập lại", http.StatusUnauthorized)
+		return
+	}
+
+	// 3. Hash refresh token cũ.
+	hash := sha256.Sum256([]byte(cookie.Value))
+	oldTokenHash := hex.EncodeToString(hash[:])
+
+	// 4. Tạo refresh token mới.
+	newToken, newTokenHash, err := generateRefreshToken()
+	if err != nil {
+		http.Error(w, "Không thể tạo refresh token", http.StatusInternalServerError)
+		return
+	}
+
+	// 5. Xoay token và kiểm tra phiên trong database.
+	session, err := h.sessionRepo.RotateRefreshToken(
+		r.Context(),
+		oldTokenHash,
+		newTokenHash,
+	)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		http.Error(w, "Phiên đăng nhập không còn hiệu lực", http.StatusUnauthorized)
+		return
+	}
+
+	if err != nil {
+		http.Error(w, "Không thể làm mới phiên đăng nhập", http.StatusInternalServerError)
+		return
+	}
+
+	// 6. Tạo access token mới.
+	accessToken, err := generateAccessToken(
+		session.UserID,
+		session.ID,
+		h.jwtKey,
+	)
+	if err != nil {
+		http.Error(w, "Không thể tạo access token", http.StatusInternalServerError)
+		return
+	}
+
+	// 7. Ghi refresh token mới vào cookie.
+	http.SetCookie(w, &http.Cookie{
+		Name:     "refresh_token",
+		Value:    newToken,
+		Path:     "/",
+		HttpOnly: true,
+		Secure:   r.TLS != nil,
+		SameSite: http.SameSiteLaxMode,
+		Expires:  session.ExpiresAt,
+	})
+
+	// 8. Trả access token mới cho frontend.
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"access_token": accessToken,
+		"token_type":   "Bearer",
+		"expires_in":   900,
+	})
+}
+
+
+func (h *AuthHandler) Logout(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	// 1. Chỉ chấp nhận POST.
+	if r.Method != http.MethodPost {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+
+	// 2. Lấy refresh token từ cookie.
+	cookie, err := r.Cookie("refresh_token")
+
+	if err == nil && cookie.Value != "" {
+		// 3. Hash refresh token.
+		hash := sha256.Sum256([]byte(cookie.Value))
+		tokenHash := hex.EncodeToString(hash[:])
+
+		// 4. Thu hồi session trong PostgreSQL.
+		_, err = h.sessionRepo.RevokeSession(
+			r.Context(),
+			tokenHash,
+		)
+
+		if err != nil {
+			http.Error(
+				w,
+				"Không thể thu hồi phiên đăng nhập",
+				http.StatusInternalServerError,
+			)
+			return
+		}
+	}
+
+	// 5. Xóa refresh token cookie.
+	http.SetCookie(w, &http.Cookie{
+		Name:     "refresh_token",
+		Value:    "",
+		Path:     "/",
+		HttpOnly: true,
+		Secure:   r.TLS != nil,
+		SameSite: http.SameSiteLaxMode,
+		MaxAge:   -1,
+		Expires:  time.Unix(0, 0),
+	})
+
+	// 6. Đăng xuất thành công.
+	w.WriteHeader(http.StatusNoContent)
+}
+

@@ -123,6 +123,13 @@ func main() {
 	// API đăng nhập
 	mux.HandleFunc("POST /api/login", authHandler.Login)
 
+	// API làm mới access token
+	mux.HandleFunc("POST /api/refresh", authHandler.Refresh)
+
+	// API đăng xuất
+	mux.HandleFunc("POST /api/logout", authHandler.Logout)
+
+
 	// =====================================
 	// 7. API QUẢN LÝ LOẠI TÀI LIỆU
 	// =====================================
@@ -381,6 +388,7 @@ mux.Handle(
 		),
 	)
 
+	
 	// =====================================
 	// 10. KHỞI ĐỘNG HTTP SERVER
 	// =====================================
