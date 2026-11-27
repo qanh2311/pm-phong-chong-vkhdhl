@@ -50,36 +50,6 @@ func (q *Queries) CreateDocument(ctx context.Context, arg CreateDocumentParams) 
 	return i, err
 }
 
-const getDocumentByID = `-- name: GetDocumentByID :one
-SELECT
-    id,
-    document_type_id,
-    title,
-    description
-FROM documents
-WHERE id = $1
-  AND deleted_at IS NULL
-`
-
-type GetDocumentByIDRow struct {
-	ID             int64       `json:"id"`
-	DocumentTypeID int64       `json:"document_type_id"`
-	Title          string      `json:"title"`
-	Description    pgtype.Text `json:"description"`
-}
-
-func (q *Queries) GetDocumentByID(ctx context.Context, id int64) (GetDocumentByIDRow, error) {
-	row := q.db.QueryRow(ctx, getDocumentByID, id)
-	var i GetDocumentByIDRow
-	err := row.Scan(
-		&i.ID,
-		&i.DocumentTypeID,
-		&i.Title,
-		&i.Description,
-	)
-	return i, err
-}
-
 const listDocuments = `-- name: ListDocuments :many
 SELECT id, document_type_id, title, description
 FROM documents
