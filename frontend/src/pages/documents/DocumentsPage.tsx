@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import DocumentDetailPage from "./DocumentDetailPage";
 import { apiFetch } from "../../apiFetch";
 
@@ -43,6 +44,9 @@ type ExistingDocumentFile = {
 type FormMode = "create" | "edit";
 
 export default function DocumentsPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { id: routeId } = useParams<{ id: string }>();
   // ==========================================
   // 2. STATE: DANH SÁCH, THÔNG BÁO, ĐIỀU HƯỚNG
   // ==========================================
@@ -58,17 +62,11 @@ export default function DocumentsPage() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedFilterTypeId, setSelectedFilterTypeId] = useState("");
-  const [selectedDocument, setSelectedDocument] = useState<Document | null>(
-    null,
-  );
   const [detailVersion, setDetailVersion] = useState(0);
 
   // ==========================================
   // 3. STATE: MỘT FORM CHUNG CHO THÊM VÀ SỬA
   // ==========================================
-  const [formOpen, setFormOpen] = useState(false);
-  const [formMode, setFormMode] = useState<FormMode>("create");
-  const [editingId, setEditingId] = useState<number | null>(null);
   const [typeId, setTypeId] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -89,8 +87,41 @@ export default function DocumentsPage() {
   // Nếu thông tin đã lưu nhưng upload lỗi, lần sau chỉ upload file còn lại.
   // Tránh tạo lại hồ sơ khi retry.
   const [metadataSaved, setMetadataSaved] = useState(false);
+  const [metadataDocumentId, setMetadataDocumentId] = useState<number | null>(
+    null,
+  );
   // Lưu ID tài liệu đang được xóa.
   const [deletingId, setDeletingId] = useState<number | null>(null);
+
+  const isCreateRoute = location.pathname === "/documents/new";
+  const isEditRoute = location.pathname.endsWith("/edit");
+  const isDetailRoute =
+    routeId !== undefined && !isEditRoute && !isCreateRoute;
+  const parsedRouteId = routeId === undefined ? NaN : Number(routeId);
+  const isValidRouteId =
+    routeId !== undefined &&
+    /^\d+$/.test(routeId) &&
+    Number.isSafeInteger(parsedRouteId) &&
+    parsedRouteId > 0;
+  const routeDocument = isValidRouteId
+    ? documents.find((item) => item.id === parsedRouteId)
+    : undefined;
+  const formMode: FormMode | null = isCreateRoute
+    ? "create"
+    : isEditRoute && routeDocument
+      ? "edit"
+      : null;
+  const formOpen = formMode !== null;
+  const editingId = formMode === "edit" ? routeDocument?.id ?? null : null;
+  const selectedDocument = isDetailRoute ? routeDocument ?? null : null;
+  const routeMessage =
+    routeId === undefined
+      ? ""
+      : !isValidRouteId
+        ? "ID tài liệu không hợp lệ. ID phải là số nguyên dương."
+        : !loading && !error && !routeDocument
+          ? "Không tìm thấy tài liệu với ID này."
+          : "";
 
   // ==========================================
   // 4. GET: TẢI DANH SÁCH TÀI LIỆU VÀ LOẠI TÀI LIỆU
@@ -164,6 +195,46 @@ export default function DocumentsPage() {
       controller.abort();
     };
   }, [refreshKey, searchQuery, selectedFilterTypeId]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Pending upload state belongs to the current URL.
+    setMetadataSaved(false);
+    setMetadataDocumentId(null);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (isCreateRoute) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- The URL selects the active form.
+      setTypeId("");
+      setTitle("");
+      setDescription("");
+      setSelectedWMDTypeIDs([]);
+      setFilesToUpload([]);
+      setExistingFiles([]);
+      setExistingFilesError("");
+      setFileActionError("");
+      setFileActionNotice("");
+      setFormError("");
+      setNotice("");
+    }
+  }, [isCreateRoute, location.pathname]);
+
+  useEffect(() => {
+    if (isEditRoute && routeDocument && !metadataSaved) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- The URL selects the document being edited.
+      setTypeId(String(routeDocument.document_type_id));
+      setTitle(routeDocument.title);
+      setDescription(routeDocument.description ?? "");
+      setSelectedWMDTypeIDs(routeDocument.wmd_type_ids ?? []);
+      setFilesToUpload([]);
+      setExistingFiles([]);
+      setExistingFilesError("");
+      setFileActionError("");
+      setFileActionNotice("");
+      setFormError("");
+      setNotice("");
+    }
+  }, [isEditRoute, location.pathname, metadataSaved, routeDocument]);
 
   // ==========================================
   // 5. GET: NẠP FILE ĐÃ ĐÍNH KÈM KHI MỞ FORM SỬA
@@ -268,39 +339,11 @@ export default function DocumentsPage() {
   // 6. MỞ / ĐÓNG FORM THÊM VÀ SỬA
   // ==========================================
   function openCreate() {
-    setFormMode("create");
-    setEditingId(null);
-    setMetadataSaved(false);
-    setTypeId("");
-    setTitle("");
-    setDescription("");
-    setSelectedWMDTypeIDs([]);
-    setFilesToUpload([]);
-    setExistingFiles([]);
-    setExistingFilesError("");
-    setFileActionError("");
-    setFileActionNotice("");
-    setFormError("");
-    setNotice("");
-    setFormOpen(true);
+    navigate("/documents/new");
   }
 
   function openEdit(item: Document) {
-    setFormMode("edit");
-    setEditingId(item.id);
-    setMetadataSaved(false);
-    setTypeId(String(item.document_type_id));
-    setTitle(item.title);
-    setDescription(item.description ?? "");
-    setSelectedWMDTypeIDs(item.wmd_type_ids ?? []);
-    setFilesToUpload([]); // Không tự chọn lại file từ máy.
-    setExistingFiles([]); // Danh sách file cũ sẽ được GET từ API.
-    setExistingFilesError("");
-    setFileActionError("");
-    setFileActionNotice("");
-    setFormError("");
-    setNotice("");
-    setFormOpen(true);
+    navigate(`/documents/${item.id}/edit`);
   }
 
   function toggleWMDType(typeID: number) {
@@ -321,8 +364,9 @@ export default function DocumentsPage() {
       if (!shouldClose) return;
     }
 
-    setFormOpen(false);
+    navigate("/documents", { replace: true });
     setMetadataSaved(false);
+    setMetadataDocumentId(null);
     setFilesToUpload([]);
     setFormError("");
   }
@@ -415,7 +459,7 @@ export default function DocumentsPage() {
     setSaving(true);
 
     try {
-      let documentId = editingId;
+      let documentId = editingId ?? metadataDocumentId;
 
       // A. Lưu thông tin tài liệu MỘT LẦN.
       // Nếu đã lưu và đang thử upload lại thì không POST/PUT thêm lần nữa.
@@ -446,13 +490,10 @@ export default function DocumentsPage() {
 
         const saved: Document = await response.json();
         documentId = saved.id;
-        setEditingId(saved.id);
+        setMetadataDocumentId(saved.id);
         setMetadataSaved(true);
 
         // Cập nhật dữ liệu hiện trên màn hình, kể cả đang mở trang Chi tiết.
-        setSelectedDocument((current) =>
-          current?.id === saved.id ? saved : current,
-        );
         setDocuments((current) => {
           const found = current.some((item) => item.id === saved.id);
           return found
@@ -498,9 +539,9 @@ export default function DocumentsPage() {
       }
 
       // C. Đã hoàn thành cả lưu hồ sơ lẫn upload các file.
-      setFormOpen(false);
+      navigate("/documents", { replace: true });
       setMetadataSaved(false);
-      setEditingId(null);
+      setMetadataDocumentId(null);
       setFilesToUpload([]);
       setDetailVersion((value) => value + 1); // Tải lại file tại trang Chi tiết.
       setNotice(
@@ -628,6 +669,20 @@ export default function DocumentsPage() {
 
           {wmdTypesLoading && (
             <p className="record-count">Đang tải danh sách...</p>
+          )}
+          {routeMessage && (
+            <div>
+              <p className="error-message" role="alert">
+                {routeMessage}
+              </p>
+              <button
+                type="button"
+                className="refresh-btn secondary-btn"
+                onClick={() => navigate("/documents", { replace: true })}
+              >
+                Quay về danh sách
+              </button>
+            </div>
           )}
 
           {wmdTypesError && (
@@ -882,7 +937,7 @@ export default function DocumentsPage() {
           document={selectedDocument}
           typeName={typeName(selectedDocument.document_type_id)}
           wmdTypes={wmdTypes}
-          onBack={() => setSelectedDocument(null)}
+          onBack={() => navigate("/documents", { replace: true })}
           onEdit={() => openEdit(selectedDocument)}
         />
         {formModal}
@@ -1009,7 +1064,7 @@ export default function DocumentsPage() {
                             type="button"
                             className="table-action"
                             disabled={deletingId !== null}
-                            onClick={() => setSelectedDocument(item)}
+                            onClick={() => navigate(`/documents/${item.id}`)}
                           >
                             Chi tiết
                           </button>

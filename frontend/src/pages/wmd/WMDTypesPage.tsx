@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { apiErrorMessage } from "../../apiError";
 import { apiFetch } from "../../apiFetch";
 
@@ -65,6 +66,9 @@ const longFields = [
 ] as const;
 
 export default function WMDTypesPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { id: routeId } = useParams<{ id: string }>();
   // 2. Dữ liệu và trạng thái chung.
   const [items, setItems] = useState<WMDType[]>([]);
   const [groups, setGroups] = useState<WMDGroup[]>([]);
@@ -78,12 +82,9 @@ export default function WMDTypesPage() {
     status: "all",
   });
 
-  // null: đóng popup; "create": thêm; số ID: sửa.
-  const [editor, setEditor] = useState<number | "create" | null>(null);
   const [form, setForm] = useState<TypeForm>(emptyForm);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
-  const [viewingItem, setViewingItem] = useState<WMDType | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<WMDType | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [deleteError, setDeleteError] = useState("");
@@ -153,10 +154,35 @@ export default function WMDTypesPage() {
           item.is_active === (filters.status === "active")),
     )
     .sort((a, b) => a.id - b.id);
+  const isCreateRoute = location.pathname === "/wmd-types/new";
+  const isEditRoute = location.pathname.endsWith("/edit");
+  const isDetailRoute =
+    routeId !== undefined && !isEditRoute && !isCreateRoute;
+  const parsedRouteId = routeId === undefined ? NaN : Number(routeId);
+  const isValidRouteId =
+    routeId !== undefined &&
+    /^\d+$/.test(routeId) &&
+    Number.isSafeInteger(parsedRouteId) &&
+    parsedRouteId > 0;
+  const routeType = isValidRouteId
+    ? items.find((item) => item.id === parsedRouteId)
+    : undefined;
+  const editor: number | "create" | null = isCreateRoute
+    ? "create"
+    : isEditRoute && routeType
+      ? routeType.id
+      : null;
   const currentType =
-    editor !== "create" && editor !== null
-      ? items.find((item) => item.id === editor)
-      : undefined;
+    editor !== "create" && editor !== null ? routeType : undefined;
+  const viewingItem = isDetailRoute ? routeType ?? null : null;
+  const routeMessage =
+    routeId === undefined
+      ? ""
+      : !isValidRouteId
+        ? "ID loại VKHDHL không hợp lệ. ID phải là số nguyên dương."
+        : !loading && !error && !routeType
+          ? "Không tìm thấy loại VKHDHL với ID này."
+          : "";
   const formGroups = [
     ...groups.filter(
       (group) =>
@@ -174,26 +200,33 @@ export default function WMDTypesPage() {
       : []),
   ];
 
+  useEffect(() => {
+    if (isCreateRoute) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- The URL selects the active form.
+      setForm({ ...emptyForm });
+      setFormError("");
+      setNotice("");
+    } else if (isEditRoute && routeType) {
+      setForm({
+        group_id: routeType.group_id,
+        code: routeType.code,
+        name: routeType.name,
+        other_names: routeType.other_names ?? "",
+        info: routeType.info ?? "",
+        characteristics: routeType.characteristics ?? "",
+        is_active: routeType.is_active,
+      });
+      setFormError("");
+      setNotice("");
+    }
+  }, [isCreateRoute, isEditRoute, location.pathname, routeType]);
+
   function openCreate() {
-    setForm({ ...emptyForm });
-    setEditor("create");
-    setFormError("");
-    setNotice("");
+    navigate("/wmd-types/new");
   }
 
   function openEdit(item: WMDType) {
-    setForm({
-      group_id: item.group_id,
-      code: item.code,
-      name: item.name,
-      other_names: item.other_names ?? "",
-      info: item.info ?? "",
-      characteristics: item.characteristics ?? "",
-      is_active: item.is_active,
-    });
-    setEditor(item.id);
-    setFormError("");
-    setNotice("");
+    navigate(`/wmd-types/${item.id}/edit`);
   }
 
   async function deleteType() {
@@ -252,7 +285,7 @@ export default function WMDTypesPage() {
           await apiErrorMessage(response, "Không thể lưu loại VKHDHL"),
         );
       }
-      setEditor(null);
+      navigate("/wmd-types", { replace: true });
       setNotice(editing ? "Cập nhật thành công." : "Thêm loại thành công.");
       setRefreshKey((key) => key + 1);
     } catch (err) {
@@ -337,6 +370,20 @@ export default function WMDTypesPage() {
           {error}
         </p>
       )}
+      {routeMessage && (
+        <div>
+          <p className="error-message" role="alert">
+            {routeMessage}
+          </p>
+          <button
+            type="button"
+            className="refresh-btn secondary-btn"
+            onClick={() => navigate("/wmd-types", { replace: true })}
+          >
+            Quay về danh sách
+          </button>
+        </div>
+      )}
       {loading ? (
         <p>Đang tải dữ liệu...</p>
       ) : (
@@ -374,7 +421,7 @@ export default function WMDTypesPage() {
                           <button
                             className="table-action"
                             type="button"
-                            onClick={() => setViewingItem(item)}
+                            onClick={() => navigate(`/wmd-types/${item.id}`)}
                           >
                             Chi tiết
                           </button>
@@ -502,7 +549,7 @@ export default function WMDTypesPage() {
                 className="refresh-btn secondary-btn"
                 type="button"
                 disabled={saving}
-                onClick={() => setEditor(null)}
+                onClick={() => navigate("/wmd-types", { replace: true })}
               >
                 Hủy
               </button>
@@ -553,7 +600,7 @@ export default function WMDTypesPage() {
               <button
                 type="button"
                 className="refresh-btn secondary-btn"
-                onClick={() => setViewingItem(null)}
+                onClick={() => navigate("/wmd-types", { replace: true })}
               >
                 Đóng
               </button>

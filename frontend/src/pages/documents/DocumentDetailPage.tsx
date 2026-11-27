@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import FileUploadModal from "../../components/documents/FileUploadModal";
 import { apiFetch } from "../../apiFetch";
 
@@ -43,11 +44,14 @@ export default function DocumentDetailPage({
   onBack,
   onEdit, // Nhận hàm sửa từ DocumentsPage
 }: Props) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const uploadPath = `/documents/${document.id}/files/new`;
+  const showUpload = location.pathname === uploadPath;
   const [files, setFiles] = useState<DocumentFile[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [showUpload, setShowUpload] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
@@ -94,7 +98,7 @@ export default function DocumentDetailPage({
   }, [document.id, refreshKey]);
 
   function uploaded() {
-    setShowUpload(false);
+    navigate(`/documents/${document.id}`, { replace: true });
     setNotice("Tải file lên thành công.");
     setRefreshKey((key) => key + 1);
   }
@@ -259,7 +263,7 @@ export default function DocumentDetailPage({
         <button
           type="button"
           className="refresh-btn"
-          onClick={() => setShowUpload(true)}
+          onClick={() => navigate(uploadPath)}
         >
           + Thêm file
         </button>
@@ -345,7 +349,7 @@ export default function DocumentDetailPage({
       {showUpload && (
         <FileUploadModal
           documentId={document.id}
-          onClose={() => setShowUpload(false)}
+          onClose={() => navigate(`/documents/${document.id}`, { replace: true })}
           onUploaded={uploaded}
         />
       )}

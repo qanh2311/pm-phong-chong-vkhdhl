@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { apiFetch } from "../../apiFetch";
 
 type DocumentType = {
@@ -9,6 +10,9 @@ type DocumentType = {
 };
 
 export default function DocumentTypesPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { id: routeId } = useParams<{ id: string }>();
   const [items, setItems] = useState<DocumentType[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -16,14 +20,33 @@ export default function DocumentTypesPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  // null: thêm mới; một số ID: chỉnh sửa.
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [formOpen, setFormOpen] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const isCreateRoute = location.pathname === "/document-types/new";
+  const isEditRoute = location.pathname.endsWith("/edit");
+  const parsedRouteId = routeId === undefined ? NaN : Number(routeId);
+  const isValidRouteId =
+    routeId !== undefined &&
+    /^\d+$/.test(routeId) &&
+    Number.isSafeInteger(parsedRouteId) &&
+    parsedRouteId > 0;
+  const editingItem = isValidRouteId
+    ? items.find((item) => item.id === parsedRouteId)
+    : undefined;
+  const editingId = editingItem?.id ?? null;
+  const formOpen =
+    isCreateRoute || (isEditRoute && editingItem !== undefined);
+  const routeMessage =
+    routeId === undefined || !isEditRoute
+      ? ""
+      : !isValidRouteId
+        ? "ID loại tài liệu không hợp lệ. ID phải là số nguyên dương."
+        : !loading && !error && !editingItem
+          ? "Không tìm thấy loại tài liệu với ID này."
+          : "";
 
   useEffect(() => {
     const controller = new AbortController();
@@ -68,22 +91,27 @@ export default function DocumentTypesPage() {
     };
   }, [refreshKey, searchQuery]);
 
+  useEffect(() => {
+    if (isCreateRoute) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- The URL selects the active form.
+      setName("");
+      setDescription("");
+      setFormError("");
+      setNotice("");
+    } else if (editingItem) {
+      setName(editingItem.name);
+      setDescription(editingItem.description ?? "");
+      setFormError("");
+      setNotice("");
+    }
+  }, [isCreateRoute, location.pathname, editingItem]);
+
   function openCreate() {
-    setEditingId(null);
-    setName("");
-    setDescription("");
-    setFormError("");
-    setNotice("");
-    setFormOpen(true);
+    navigate("/document-types/new");
   }
 
   function openEdit(item: DocumentType) {
-    setEditingId(item.id);
-    setName(item.name);
-    setDescription(item.description ?? "");
-    setFormError("");
-    setNotice("");
-    setFormOpen(true);
+    navigate(`/document-types/${item.id}/edit`);
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -114,8 +142,7 @@ export default function DocumentTypesPage() {
             : "";
         throw new Error(detail || "Không thể lưu loại tài liệu");
       }
-      setFormOpen(false);
-      setEditingId(null);
+      navigate("/document-types", { replace: true });
       setNotice(
         editing
           ? "Cập nhật loại tài liệu thành công."
@@ -228,12 +255,28 @@ async function deleteType(item: DocumentType) {
                 type="button"
                 className="refresh-btn secondary-btn"
                 disabled={saving}
-                onClick={() => setFormOpen(false)}
+                onClick={() =>
+                  navigate("/document-types", { replace: true })
+                }
               >
                 Hủy
               </button>
             </div>
           </form>
+        </div>
+      )}
+      {routeMessage && (
+        <div>
+          <p className="error-message" role="alert">
+            {routeMessage}
+          </p>
+          <button
+            type="button"
+            className="refresh-btn secondary-btn"
+            onClick={() => navigate("/document-types", { replace: true })}
+          >
+            Quay về danh sách
+          </button>
         </div>
       )}
 

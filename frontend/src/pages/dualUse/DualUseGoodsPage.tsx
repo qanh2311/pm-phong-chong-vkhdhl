@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { apiErrorMessage } from "../../apiError";
 import { apiFetch } from "../../apiFetch";
 
@@ -100,6 +101,9 @@ const emptyForm: GoodForm = {
 // ========================================
 
 export default function DualUseGoodsPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { id: routeId } = useParams<{ id: string }>();
   // Danh sách hàng hóa
   const [goods, setGoods] = useState<DualUseGood[]>([]);
   const [groups, setGroups] = useState<DualUseGroup[]>([]);
@@ -119,11 +123,7 @@ export default function DualUseGoodsPage() {
   const [groupId, setGroupId] = useState("all");
 
   // Popup chi tiết
-  const [detail, setDetail] = useState<DualUseGood | null>(null);
-
   // Popup thêm / sửa
-  const [formMode, setFormMode] = useState<FormMode | null>(null);
-  const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<GoodForm>({ ...emptyForm });
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -134,6 +134,35 @@ export default function DualUseGoodsPage() {
   const [deleteTarget, setDeleteTarget] = useState<DualUseGood | null>(null);
   const [deleteError, setDeleteError] = useState("");
   const [deleting, setDeleting] = useState(false);
+
+  const isCreateRoute = location.pathname === "/dual-use-goods/new";
+  const isEditRoute = location.pathname.endsWith("/edit");
+  const isDetailRoute =
+    routeId !== undefined && !isEditRoute && !isCreateRoute;
+  const parsedRouteId = routeId === undefined ? NaN : Number(routeId);
+  const isValidRouteId =
+    routeId !== undefined &&
+    /^\d+$/.test(routeId) &&
+    Number.isSafeInteger(parsedRouteId) &&
+    parsedRouteId > 0;
+  const routeGood = isValidRouteId
+    ? goods.find((item) => item.id === parsedRouteId)
+    : undefined;
+  const formMode: FormMode | null = isCreateRoute
+    ? "create"
+    : isEditRoute && routeGood
+      ? "edit"
+      : null;
+  const editingId = formMode === "edit" ? routeGood?.id ?? null : null;
+  const detail = isDetailRoute ? routeGood ?? null : null;
+  const routeMessage =
+    routeId === undefined
+      ? ""
+      : !isValidRouteId
+        ? "ID hàng hóa không hợp lệ. ID phải là số nguyên dương."
+        : !loading && !error && !routeGood
+          ? "Không tìm thấy hàng hóa với ID này."
+          : "";
 
   // ========================================
   // 3. GET - DANH SÁCH HÀNG HÓA
@@ -179,6 +208,32 @@ export default function DualUseGoodsPage() {
 
     return () => controller.abort();
   }, [refreshKey]);
+
+  useEffect(() => {
+    if (isCreateRoute) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- The URL selects the active form.
+      setForm({ ...emptyForm });
+      setSelectedWMDTypeIDs([]);
+      setWMDTypeGroupFilter("all");
+      setFormError("");
+    } else if (isEditRoute && routeGood) {
+      setForm({
+        group_id: String(routeGood.group_id),
+        code: routeGood.code,
+        name: routeGood.name,
+        other_names: routeGood.other_names ?? "",
+        hs_code: routeGood.hs_code ?? "",
+        description: routeGood.description ?? "",
+        specifications: routeGood.specifications ?? "",
+        is_active: routeGood.is_active,
+      });
+      setSelectedWMDTypeIDs(
+        Array.from(new Set(routeGood.wmd_type_ids ?? [])),
+      );
+      setWMDTypeGroupFilter("all");
+      setFormError("");
+    }
+  }, [isCreateRoute, isEditRoute, location.pathname, routeGood]);
 
   // ========================================
   // 4. GET - DANH SÁCH LOẠI VKHDHL
@@ -300,10 +355,7 @@ export default function DualUseGoodsPage() {
 
     return matchSearch && matchStatus && matchGroup;
   });
-  const currentGood =
-    formMode === "edit"
-      ? goods.find((item) => item.id === editingId)
-      : undefined;
+  const currentGood = formMode === "edit" ? routeGood : undefined;
   const formGroups = [
     ...groups.filter(
       (group) =>
@@ -357,12 +409,7 @@ export default function DualUseGoodsPage() {
   // ========================================
 
   function openCreate() {
-    setForm({ ...emptyForm });
-    setEditingId(null);
-    setSelectedWMDTypeIDs([]);
-    setWMDTypeGroupFilter("all");
-    setFormError("");
-    setFormMode("create");
+    navigate("/dual-use-goods/new");
   }
 
   // ========================================
@@ -370,26 +417,7 @@ export default function DualUseGoodsPage() {
   // ========================================
 
   function openEdit(item: DualUseGood) {
-    setDetail(null);
-
-    setForm({
-      group_id: String(item.group_id),
-      code: item.code,
-      name: item.name,
-      other_names: item.other_names ?? "",
-      hs_code: item.hs_code ?? "",
-      description: item.description ?? "",
-      specifications: item.specifications ?? "",
-      is_active: item.is_active,
-    });
-
-    setEditingId(item.id);
-    setSelectedWMDTypeIDs(
-      Array.from(new Set(item.wmd_type_ids ?? [])),
-    );
-    setWMDTypeGroupFilter("all");
-    setFormError("");
-    setFormMode("edit");
+    navigate(`/dual-use-goods/${item.id}/edit`);
   }
 
   // ========================================
@@ -399,8 +427,7 @@ export default function DualUseGoodsPage() {
   function closeForm() {
     if (saving) return;
 
-    setFormMode(null);
-    setEditingId(null);
+    navigate("/dual-use-goods", { replace: true });
     setFormError("");
     setSelectedWMDTypeIDs([]);
     setWMDTypeGroupFilter("all");
@@ -485,8 +512,7 @@ export default function DualUseGoodsPage() {
       }
 
       // Đóng popup
-      setFormMode(null);
-      setEditingId(null);
+      navigate("/dual-use-goods", { replace: true });
 
       // Tải lại danh sách
       setRefreshKey((key) => key + 1);
@@ -502,7 +528,7 @@ export default function DualUseGoodsPage() {
   // ========================================
 
   function openDelete(item: DualUseGood) {
-    setDetail(null);
+    if (detail) navigate("/dual-use-goods", { replace: true });
     setDeleteTarget(item);
     setDeleteError("");
   }
@@ -646,6 +672,20 @@ export default function DualUseGoodsPage() {
           {groupError}
         </p>
       )}
+      {routeMessage && (
+        <div>
+          <p className="error-message" role="alert">
+            {routeMessage}
+          </p>
+          <button
+            type="button"
+            className="refresh-btn secondary-btn"
+            onClick={() => navigate("/dual-use-goods", { replace: true })}
+          >
+            Quay về danh sách
+          </button>
+        </div>
+      )}
 
       {/* DANH SÁCH */}
       {loading ? (
@@ -707,7 +747,7 @@ export default function DualUseGoodsPage() {
                           <button
                             type="button"
                             className="table-action"
-                            onClick={() => setDetail(item)}
+                            onClick={() => navigate(`/dual-use-goods/${item.id}`)}
                           >
                             Chi tiết
                           </button>
@@ -1185,7 +1225,9 @@ export default function DualUseGoodsPage() {
               <button
                 type="button"
                 className="refresh-btn secondary-btn"
-                onClick={() => setDetail(null)}
+                onClick={() =>
+                  navigate("/dual-use-goods", { replace: true })
+                }
               >
                 Đóng
               </button>

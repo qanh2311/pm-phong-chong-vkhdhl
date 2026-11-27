@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { apiErrorMessage } from "../../apiError";
 import { apiFetch } from "../../apiFetch";
 
@@ -34,6 +35,9 @@ const emptyForm: GroupForm = {
 // =====================================
 
 export default function DualUseGroupsPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { id: routeId } = useParams<{ id: string }>();
   // Danh sách và trạng thái
   const [items, setItems] = useState<DualUseGroup[]>([]);
   const [loading, setLoading] = useState(true);
@@ -46,18 +50,40 @@ export default function DualUseGroupsPage() {
   const [status, setStatus] = useState("all");
 
   // Form thêm / sửa
-  const [formOpen, setFormOpen] = useState(false);
-  const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<GroupForm>(emptyForm);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
 
   // Popup xem chi tiết
-  const [detail, setDetail] = useState<DualUseGroup | null>(null);
-
 const [deleteTarget, setDeleteTarget] = useState<DualUseGroup | null>(null);
 const [deleting, setDeleting] = useState(false);
 const [deleteError, setDeleteError] = useState("");
+
+  const isCreateRoute = location.pathname === "/dual-use-groups/new";
+  const isEditRoute = location.pathname.endsWith("/edit");
+  const isDetailRoute =
+    routeId !== undefined && !isEditRoute && !isCreateRoute;
+  const parsedRouteId = routeId === undefined ? NaN : Number(routeId);
+  const isValidRouteId =
+    routeId !== undefined &&
+    /^\d+$/.test(routeId) &&
+    Number.isSafeInteger(parsedRouteId) &&
+    parsedRouteId > 0;
+  const routeGroup = isValidRouteId
+    ? items.find((item) => item.id === parsedRouteId)
+    : undefined;
+  const editingId = isEditRoute && routeGroup ? routeGroup.id : null;
+  const formOpen =
+    isCreateRoute || (isEditRoute && routeGroup !== undefined);
+  const detail = isDetailRoute ? routeGroup ?? null : null;
+  const routeMessage =
+    routeId === undefined
+      ? ""
+      : !isValidRouteId
+        ? "ID nhóm hàng hóa không hợp lệ. ID phải là số nguyên dương."
+        : !loading && !error && !routeGroup
+          ? "Không tìm thấy nhóm hàng hóa với ID này."
+          : "";
 
   // =====================================
   // 3. GET - TẢI DANH SÁCH
@@ -109,6 +135,24 @@ const [deleteError, setDeleteError] = useState("");
     return () => controller.abort();
   }, [refreshKey]);
 
+  useEffect(() => {
+    if (isCreateRoute) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- The URL selects the active form.
+      setForm({ ...emptyForm });
+      setFormError("");
+      setNotice("");
+    } else if (isEditRoute && routeGroup) {
+      setForm({
+        code: routeGroup.code,
+        name: routeGroup.name,
+        description: routeGroup.description ?? "",
+        is_active: routeGroup.is_active,
+      });
+      setFormError("");
+      setNotice("");
+    }
+  }, [isCreateRoute, isEditRoute, location.pathname, routeGroup]);
+
   // =====================================
   // 4. TÌM KIẾM VÀ LỌC
   // =====================================
@@ -133,26 +177,11 @@ const [deleteError, setDeleteError] = useState("");
   // =====================================
 
   function openCreate() {
-    setEditingId(null);
-    setForm({ ...emptyForm });
-    setFormError("");
-    setNotice("");
-    setFormOpen(true);
+    navigate("/dual-use-groups/new");
   }
 
   function openEdit(item: DualUseGroup) {
-    setEditingId(item.id);
-
-    setForm({
-      code: item.code,
-      name: item.name,
-      description: item.description ?? "",
-      is_active: item.is_active,
-    });
-
-    setFormError("");
-    setNotice("");
-    setFormOpen(true);
+    navigate(`/dual-use-groups/${item.id}/edit`);
   }
 
   // =====================================
@@ -196,7 +225,7 @@ const [deleteError, setDeleteError] = useState("");
         );
       }
 
-      setFormOpen(false);
+      navigate("/dual-use-groups", { replace: true });
 
       setNotice(
         editing ? "Cập nhật nhóm thành công." : "Thêm nhóm thành công.",
@@ -310,6 +339,20 @@ async function deleteGroup() {
           {error}
         </p>
       )}
+      {routeMessage && (
+        <div>
+          <p className="error-message" role="alert">
+            {routeMessage}
+          </p>
+          <button
+            type="button"
+            className="refresh-btn secondary-btn"
+            onClick={() => navigate("/dual-use-groups", { replace: true })}
+          >
+            Quay về danh sách
+          </button>
+        </div>
+      )}
 
       {/* DANH SÁCH */}
       {loading ? (
@@ -351,7 +394,7 @@ async function deleteGroup() {
                           <button
                             type="button"
                             className="table-action"
-                            onClick={() => setDetail(item)}
+                            onClick={() => navigate(`/dual-use-groups/${item.id}`)}
                           >
                             Chi tiết
                           </button>
@@ -459,7 +502,9 @@ async function deleteGroup() {
                 type="button"
                 className="refresh-btn secondary-btn"
                 disabled={saving}
-                onClick={() => setFormOpen(false)}
+                onClick={() =>
+                  navigate("/dual-use-groups", { replace: true })
+                }
               >
                 Hủy
               </button>
@@ -511,7 +556,9 @@ async function deleteGroup() {
               <button
                 type="button"
                 className="refresh-btn secondary-btn"
-                onClick={() => setDetail(null)}
+                onClick={() =>
+                  navigate("/dual-use-groups", { replace: true })
+                }
               >
                 Đóng
               </button>

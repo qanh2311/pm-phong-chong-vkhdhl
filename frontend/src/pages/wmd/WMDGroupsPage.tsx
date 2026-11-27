@@ -124,6 +124,7 @@ export default function WMDGroupsPage() {
 
   useEffect(() => {
     if (isCreateRoute) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- The URL selects the active form.
       setCode("");
       setName("");
       setDescription("");
