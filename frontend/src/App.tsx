@@ -59,9 +59,14 @@ function AuthenticatedLayout({
 }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const currentPage =
-    Object.entries(pageRoutes).find(([, path]) => path === location.pathname)?.[0] ??
-    "not-found";
+  const isWMDGroupsRoute =
+    location.pathname === pageRoutes["wmd-groups"] ||
+    location.pathname.startsWith(`${pageRoutes["wmd-groups"]}/`);
+  const currentPage = isWMDGroupsRoute
+    ? "wmd-groups"
+    : (Object.entries(pageRoutes).find(
+        ([, path]) => path === location.pathname,
+      )?.[0] ?? "not-found");
 
   return (
     <DashboardLayout
@@ -129,6 +134,8 @@ function App() {
           <Route path="document-types" element={<DocumentTypesPage />} />
           <Route path="documents" element={<DocumentsPage />} />
           <Route path="wmd-groups" element={<WMDGroupsPage />} />
+          <Route path="wmd-groups/new" element={<WMDGroupsPage />} />
+          <Route path="wmd-groups/:id/edit" element={<WMDGroupsPage />} />
           <Route path="wmd-types" element={<WMDTypesPage />} />
           <Route path="dual-use-groups" element={<DualUseGroupsPage />} />
           <Route path="dual-use-goods" element={<DualUseGoodsPage />} />

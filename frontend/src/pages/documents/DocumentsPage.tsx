@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import DocumentDetailPage from "./DocumentDetailPage";
+import { apiFetch } from "../../apiFetch";
+
 
 // ==========================================
 // 1. KIỂU DỮ LIỆU TỪ API
@@ -109,10 +111,10 @@ export default function DocumentsPage() {
         }
         const queryString = params.toString();
         const [documentsResponse, typesResponse] = await Promise.all([
-          fetch(`/api/documents${queryString ? `?${queryString}` : ""}`, {
+          apiFetch(`/api/documents${queryString ? `?${queryString}` : ""}`, {
             signal: controller.signal,
           }),
-          fetch("/api/document-types", { signal: controller.signal }),
+          apiFetch("/api/document-types", { signal: controller.signal }),
         ]);
 
         if (!documentsResponse.ok) {
@@ -177,7 +179,7 @@ export default function DocumentsPage() {
       setExistingFilesError("");
 
       try {
-        const response = await fetch(`/api/documents/${documentId}/files`, {
+        const response = await apiFetch(`/api/documents/${documentId}/files`, {
           signal: controller.signal,
         });
 
@@ -225,7 +227,7 @@ export default function DocumentsPage() {
       setWmdTypesError("");
 
       try {
-        const response = await fetch("/api/wmd-types", {
+        const response = await apiFetch("/api/wmd-types", {
           signal: controller.signal,
         });
 
@@ -344,7 +346,7 @@ export default function DocumentsPage() {
 
     try {
       // Tận dụng API DELETE đã có ở trang Chi tiết.
-      const response = await fetch(`/api/files/${file.id}`, {
+      const response = await apiFetch(`/api/files/${file.id}`, {
         method: "DELETE",
       });
 
@@ -419,7 +421,7 @@ export default function DocumentsPage() {
       // Nếu đã lưu và đang thử upload lại thì không POST/PUT thêm lần nữa.
       if (!metadataSaved) {
         const editing = formMode === "edit";
-        const response = await fetch(
+        const response = await apiFetch(
           editing ? `/api/documents/${editingId}` : "/api/documents",
           {
             method: editing ? "PUT" : "POST",
@@ -472,7 +474,7 @@ export default function DocumentsPage() {
 
         let uploadResponse: Response;
         try {
-          uploadResponse = await fetch(`/api/documents/${documentId}/files`, {
+          uploadResponse = await apiFetch(`/api/documents/${documentId}/files`, {
             method: "POST",
             body: data,
           });
@@ -534,7 +536,7 @@ export default function DocumentsPage() {
 
     try {
       // 3. Gửi yêu cầu DELETE đến Go Backend.
-      const response = await fetch(`/api/documents/${item.id}`, {
+      const response = await apiFetch(`/api/documents/${item.id}`, {
         method: "DELETE",
       });
 

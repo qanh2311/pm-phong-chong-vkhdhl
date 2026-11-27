@@ -17,3 +17,20 @@ RETURNING
     user_id,
     created_at,
     expires_at;
+
+
+-- name: GetActiveUserSession :one
+SELECT
+    s.id AS session_id,
+    s.user_id,
+    u.must_change_password
+FROM user_sessions AS s
+JOIN users AS u
+    ON u.id = s.user_id
+WHERE s.id = sqlc.arg(session_id)
+  AND s.user_id = sqlc.arg(user_id)
+  AND s.revoked_at IS NULL
+  AND s.expires_at > NOW()
+  AND u.status = 'active'
+  AND u.deleted_at IS NULL
+LIMIT 1;

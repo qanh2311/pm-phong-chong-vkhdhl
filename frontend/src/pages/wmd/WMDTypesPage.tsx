@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { apiErrorMessage } from "../../apiError";
+import { apiFetch } from "../../apiFetch";
 
 // 1. Kiểu dữ liệu API và form.
 type WMDType = {
@@ -95,8 +96,8 @@ export default function WMDTypesPage() {
       setError("");
       try {
         const [typesRes, groupsRes] = await Promise.all([
-          fetch("/api/wmd-types", { signal: controller.signal }),
-          fetch("/api/wmd-groups", { signal: controller.signal }),
+          apiFetch("/api/wmd-types", { signal: controller.signal }),
+          apiFetch("/api/wmd-groups", { signal: controller.signal }),
         ]);
         if (!typesRes.ok) {
           const message =
@@ -202,7 +203,7 @@ export default function WMDTypesPage() {
     setDeleteError("");
 
     try {
-      const response = await fetch(`/api/wmd-types/${deleteTarget.id}`, {
+      const response = await apiFetch(`/api/wmd-types/${deleteTarget.id}`, {
         method: "DELETE",
       });
       if (!response.ok) {
@@ -238,7 +239,7 @@ export default function WMDTypesPage() {
     const editing = editor !== "create";
     setSaving(true);
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         editing ? "/api/wmd-types/" + editor : "/api/wmd-types",
         {
           method: editing ? "PUT" : "POST",

@@ -12,3 +12,9 @@ type UserSession struct {
 	CreatedAt time.Time
 	ExpiresAt time.Time
 }
+
+type ActiveUserSession struct {
+	SessionID			int64
+	UserID				int64
+	MustChangePassword	bool
+}

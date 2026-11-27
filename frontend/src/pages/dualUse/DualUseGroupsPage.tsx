@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { apiErrorMessage } from "../../apiError";
+import { apiFetch } from "../../apiFetch";
 
 // =====================================
 // 1. KIỂU DỮ LIỆU
@@ -70,7 +71,7 @@ const [deleteError, setDeleteError] = useState("");
       setError("");
 
       try {
-        const response = await fetch("/api/dual-use-groups", {
+        const response = await apiFetch("/api/dual-use-groups", {
           signal: controller.signal,
         });
 
@@ -181,7 +182,7 @@ const [deleteError, setDeleteError] = useState("");
         ? `/api/dual-use-groups/${editingId}`
         : "/api/dual-use-groups";
 
-      const response = await fetch(url, {
+      const response = await apiFetch(url, {
         method: editing ? "PUT" : "POST",
         headers: {
           "Content-Type": "application/json",
@@ -217,7 +218,7 @@ async function deleteGroup() {
   setDeleteError("");
 
   try {
-    const response = await fetch(`/api/dual-use-groups/${deleteTarget.id}`, {
+    const response = await apiFetch(`/api/dual-use-groups/${deleteTarget.id}`, {
       method: "DELETE",
     });
 

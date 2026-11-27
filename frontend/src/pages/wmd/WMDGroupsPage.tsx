@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { apiErrorMessage } from "../../apiError";
+import { apiFetch } from "../../apiFetch";
 
 // ==========================================
 // 1. KIỂU DỮ LIỆU NHÓM PHÂN LOẠI
@@ -20,6 +22,10 @@ type WMDGroup = {
 // ==========================================
 
 export default function WMDGroupsPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { id: routeId } = useParams<{ id: string }>();
+
   // Danh sách nhóm lấy từ PostgreSQL.
   const [groups, setGroups] = useState<WMDGroup[]>([]);
 
@@ -33,9 +39,6 @@ export default function WMDGroupsPage() {
   const [search, setSearch] = useState("");
 
   // Popup thêm/sửa.
-  const [formOpen, setFormOpen] = useState(false);
-  const [editingId, setEditingId] = useState<number | null>(null);
-
   // Các trường nhập liệu.
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
@@ -49,6 +52,26 @@ export default function WMDGroupsPage() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
 
+  const isCreateRoute = location.pathname === "/wmd-groups/new";
+  const parsedRouteId = routeId === undefined ? NaN : Number(routeId);
+  const isValidRouteId =
+    routeId !== undefined &&
+    /^\d+$/.test(routeId) &&
+    Number.isSafeInteger(parsedRouteId) &&
+    parsedRouteId > 0;
+  const editingGroup = isValidRouteId
+    ? groups.find((item) => item.id === parsedRouteId)
+    : undefined;
+  const formOpen = isCreateRoute || editingGroup !== undefined;
+  const editRouteMessage =
+    routeId === undefined
+      ? ""
+      : !isValidRouteId
+        ? "ID nhóm không hợp lệ. ID phải là số nguyên dương."
+        : !loading && !error && !editingGroup
+          ? "Không tìm thấy nhóm phân loại với ID này."
+          : "";
+
   // ==========================================
   // 3. GET - TẢI DANH SÁCH TỪ BACKEND
   // ==========================================
@@ -61,7 +84,7 @@ export default function WMDGroupsPage() {
       setError("");
 
       try {
-        const response = await fetch("/api/wmd-groups", {
+        const response = await apiFetch("/api/wmd-groups", {
           signal: controller.signal,
         });
 
@@ -99,6 +122,24 @@ export default function WMDGroupsPage() {
     return () => controller.abort();
   }, [refreshKey]);
 
+  useEffect(() => {
+    if (isCreateRoute) {
+      setCode("");
+      setName("");
+      setDescription("");
+      setSortOrder(0);
+      setIsActive(true);
+      setFormError("");
+    } else if (editingGroup) {
+      setCode(editingGroup.code);
+      setName(editingGroup.name);
+      setDescription(editingGroup.description ?? "");
+      setSortOrder(editingGroup.sort_order);
+      setIsActive(editingGroup.is_active);
+      setFormError("");
+    }
+  }, [isCreateRoute, location.pathname, editingGroup]);
+
   // ==========================================
   // 4. TÌM KIẾM TRONG DANH SÁCH ĐÃ TẢI
   // ==========================================
@@ -113,19 +154,12 @@ export default function WMDGroupsPage() {
         (item.description ?? "").toLowerCase().includes(keyword)
       );
     })
-    .sort((a, b) =>  a.id - b.id);
+    .sort((a, b) => a.id - b.id);
 
   // 5. MỞ POPUP THÊM MỚI
- 
+
   function openCreate() {
-    setEditingId(null);
-    setCode("");
-    setName("");
-    setDescription("");
-    setSortOrder(0);
-    setIsActive(true);
-    setFormError("");
-    setFormOpen(true);
+    navigate("/wmd-groups/new");
   }
 
   // ==========================================
@@ -133,14 +167,11 @@ export default function WMDGroupsPage() {
   // ==========================================
 
   function openEdit(item: WMDGroup) {
-    setEditingId(item.id);
-    setCode(item.code);
-    setName(item.name);
-    setDescription(item.description ?? "");
-    setSortOrder(item.sort_order);
-    setIsActive(item.is_active);
-    setFormError("");
-    setFormOpen(true);
+    navigate(`/wmd-groups/${item.id}/edit`);
+  }
+
+  function closeForm() {
+    navigate("/wmd-groups", { replace: true });
   }
 
   // ==========================================
@@ -151,19 +182,20 @@ export default function WMDGroupsPage() {
     event.preventDefault();
 
     if (saving) return;
+    if (routeId !== undefined && !editingGroup) return;
 
     setFormError("");
 
     const cleanCode = code.trim().toUpperCase();
     const cleanName = name.trim();
 
-    const editing = editingId !== null;
+    const editing = editingGroup !== undefined;
 
     setSaving(true);
 
     try {
-      const response = await fetch(
-        editing ? `/api/wmd-groups/${editingId}` : "/api/wmd-groups",
+      const response = await apiFetch(
+        editing ? `/api/wmd-groups/${editingGroup.id}` : "/api/wmd-groups",
         {
           method: editing ? "PUT" : "POST",
           headers: {
@@ -186,8 +218,7 @@ export default function WMDGroupsPage() {
       }
 
       // Lưu thành công: đóng popup và làm mới danh sách.
-      setFormOpen(false);
-      setEditingId(null);
+      closeForm();
       setNotice(
         editing
           ? "Cập nhật nhóm phân loại thành công."
@@ -209,7 +240,7 @@ export default function WMDGroupsPage() {
     setDeleteError("");
 
     try {
-      const response = await fetch(`/api/wmd-groups/${deleteTarget.id}`, {
+      const response = await apiFetch(`/api/wmd-groups/${deleteTarget.id}`, {
         method: "DELETE",
       });
 
@@ -282,6 +313,23 @@ export default function WMDGroupsPage() {
         <p className="error-message" role="alert">
           {error}
         </p>
+      )}
+
+      {routeId !== undefined && !loading && (editRouteMessage || error) && (
+        <div>
+          {editRouteMessage && (
+            <p className="error-message" role="alert">
+              {editRouteMessage}
+            </p>
+          )}
+          <button
+            type="button"
+            className="refresh-btn secondary-btn"
+            onClick={() => navigate("/wmd-groups", { replace: true })}
+          >
+            Quay về danh sách
+          </button>
+        </div>
       )}
 
       {loading ? (
@@ -363,7 +411,7 @@ export default function WMDGroupsPage() {
         <div className="modal-overlay">
           <form className="entry-form" onSubmit={(event) => void save(event)}>
             <h3>
-              {editingId === null
+              {editingGroup === undefined
                 ? "Thêm nhóm phân loại"
                 : "Sửa nhóm phân loại"}
             </h3>
@@ -423,7 +471,7 @@ export default function WMDGroupsPage() {
                 type="button"
                 className="refresh-btn secondary-btn"
                 disabled={saving}
-                onClick={() => setFormOpen(false)}
+                onClick={closeForm}
               >
                 Hủy
               </button>
@@ -431,7 +479,7 @@ export default function WMDGroupsPage() {
               <button type="submit" className="refresh-btn" disabled={saving}>
                 {saving
                   ? "Đang lưu..."
-                  : editingId === null
+                  : editingGroup === undefined
                     ? "Thêm nhóm"
                     : "Lưu thay đổi"}
               </button>

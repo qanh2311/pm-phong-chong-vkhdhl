@@ -57,3 +57,30 @@ func (r *UserSessionRepository) Create(
 		ExpiresAt: 	session.ExpiresAt.Time,
 	}, nil
 }
+
+// GetActive - Kiểm tra phiên bản đăng nhập còn hiệu lực
+func (r *UserSessionRepository) GetActive (
+	ctx context.Context,
+	sessionID int64,
+	userID int64,
+) (models.ActiveUserSession, error) {
+	// 1. truy vấn phiên đăng nhập
+	session, err := r.queries.GetActiveUserSession (
+		ctx,
+		db.GetActiveUserSessionParams {
+			SessionID: sessionID,
+			UserID: userID,
+		},
+	)
+
+	if err != nil {
+		return models.ActiveUserSession{}, err
+	}
+
+	// 2. Chuyển dữ liệu sang Model
+	return models.ActiveUserSession{
+		SessionID: 			session.SessionID,
+		UserID: 			session.UserID,
+		MustChangePassword: session.MustChangePassword,
+	}, nil
+}

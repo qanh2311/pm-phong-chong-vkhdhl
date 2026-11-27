@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { apiErrorMessage } from "../../apiError";
+import { apiFetch } from "../../apiFetch";
 
 // ========================================
 // 1. TYPES
@@ -146,7 +147,7 @@ export default function DualUseGoodsPage() {
       setError("");
 
       try {
-        const response = await fetch("/api/dual-use-goods", {
+        const response = await apiFetch("/api/dual-use-goods", {
           signal: controller.signal,
         });
 
@@ -191,7 +192,7 @@ export default function DualUseGoodsPage() {
       setWMDTypesError("");
 
       try {
-        const response = await fetch("/api/wmd-types", {
+        const response = await apiFetch("/api/wmd-types", {
           signal: controller.signal,
         });
 
@@ -238,7 +239,7 @@ export default function DualUseGoodsPage() {
       setGroupError("");
 
       try {
-        const response = await fetch("/api/dual-use-groups", {
+        const response = await apiFetch("/api/dual-use-groups", {
           signal: controller.signal,
         });
 
@@ -464,7 +465,7 @@ export default function DualUseGoodsPage() {
     setSaving(true);
 
     try {
-      const response = await fetch(url, {
+      const response = await apiFetch(url, {
         method,
         headers: {
           "Content-Type": "application/json",
@@ -517,7 +518,7 @@ export default function DualUseGoodsPage() {
     setDeleteError("");
 
     try {
-      const response = await fetch(`/api/dual-use-goods/${deleteTarget.id}`, {
+      const response = await apiFetch(`/api/dual-use-goods/${deleteTarget.id}`, {
         method: "DELETE",
       });
 

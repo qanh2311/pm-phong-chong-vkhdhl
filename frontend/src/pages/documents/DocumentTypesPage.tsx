@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import { apiFetch } from "../../apiFetch";
 
 type DocumentType = {
   id: number;
@@ -35,7 +36,7 @@ export default function DocumentTypesPage() {
         const query = searchQuery.trim();
         if (query) params.set("q", query);
         const queryString = params.toString();
-        const response = await fetch(
+        const response = await apiFetch(
           `/api/document-types${queryString ? `?${queryString}` : ""}`,
           {
             signal: controller.signal,
@@ -97,7 +98,7 @@ export default function DocumentTypesPage() {
       const url = editing
         ? `/api/document-types/${editingId}`
         : "/api/document-types";
-      const response = await fetch(url, {
+      const response = await apiFetch(url, {
         method: editing ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -140,7 +141,7 @@ async function deleteType(item: DocumentType) {
 
   try {
     // 2. Gửi DELETE lên Go Backend.
-    const response = await fetch(`/api/document-types/${item.id}`, {
+    const response = await apiFetch(`/api/document-types/${item.id}`, {
       method: "DELETE",
     });
 

@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import FileUploadModal from "../../components/documents/FileUploadModal";
+import { apiFetch } from "../../apiFetch";
+
 
 type Document = {
   id: number;
@@ -56,7 +58,7 @@ export default function DocumentDetailPage({
       setError("");
 
       try {
-        const response = await fetch(`/api/documents/${document.id}/files`, {
+        const response = await apiFetch(`/api/documents/${document.id}/files`, {
           signal: controller.signal,
         });
 
@@ -112,7 +114,7 @@ export default function DocumentDetailPage({
     setNotice("");
 
     try {
-      const response = await fetch(`/api/files/${file.id}`, {
+      const response = await apiFetch(`/api/files/${file.id}`, {
         method: "DELETE",
       });
 
@@ -131,6 +133,65 @@ export default function DocumentDetailPage({
       setError(err instanceof Error ? err.message : "Có lỗi xảy ra");
     } finally {
       setDeletingId(null);
+    }
+  }
+
+  // Xem hoặc tải file có xác thực JWT
+  async function handleFileAction(
+    file: DocumentFile,
+    action: "view" | "download",
+  ) {
+    setError("");
+
+    const previewTab =
+      action === "view" ? window.open("about:blank", "_blank") : null;
+
+    if (action === "view" && !previewTab) {
+      setError("Trình duyệt đã chặn mở tab mới");
+      return;
+    }
+
+    if (previewTab) {
+      previewTab.opener = null;
+    }
+
+    try {
+      const response = await apiFetch(`/api/files/${file.id}/${action}`);
+
+      if (!response.ok) {
+        throw new Error(
+          action === "view" ? "Không thể xem file" : "Không thể tải file",
+        );
+      }
+
+      const blob = await response.blob();
+      const fileURL = URL.createObjectURL(blob);
+
+      if (action === "view") {
+        if (previewTab) {
+          previewTab.location.href = fileURL;
+        }
+      } else {
+        const link = window.document.createElement("a");
+
+        link.href = fileURL;
+        link.download = file.original_name;
+
+        window.document.body.appendChild(link);
+        link.click();
+        link.remove();
+      }
+
+      setTimeout(
+        () => {
+          URL.revokeObjectURL(fileURL);
+        },
+        action === "view" ? 300000 : 60000,
+      );
+    } catch (err) {
+      previewTab?.close();
+
+      setError(err instanceof Error ? err.message : "Không thể xử lý file");
     }
   }
 
@@ -245,17 +306,24 @@ export default function DocumentDetailPage({
                           "image/png",
                           "image/jpeg",
                         ].includes(file.mime_type) && (
-                          <a
-                            href={`/api/files/${file.id}/view`}
-                            target="_blank"
-                            rel="noopener noreferrer"
+                          <button
+                            type="button"
+                            className="table-action"
+                            onClick={() => void handleFileAction(file, "view")}
                           >
                             Xem
-                          </a>
+                          </button>
                         )}
 
-                        <a href={`/api/files/${file.id}/download`}>Tải xuống</a>
-
+                        <button
+                          type="button"
+                          className="table-action"
+                          onClick={() =>
+                            void handleFileAction(file, "download")
+                          }
+                        >
+                          Tải xuống
+                        </button>
                         <button
                           type="button"
                           className="delete-file-btn"

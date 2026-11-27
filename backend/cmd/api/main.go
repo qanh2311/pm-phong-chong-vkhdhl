@@ -127,22 +127,28 @@ func main() {
 	// 7. API QUẢN LÝ LOẠI TÀI LIỆU
 	// =====================================
 
-	// GET: Danh sách loại tài liệu
-	mux.HandleFunc(
-		"GET /api/document-types",
-		documentTypeHandler.List,
-	)
+	// GET: Danh sách loại tài liệu - yêu cầu đăng nhập
+mux.Handle(
+    "GET /api/document-types",
+    authHandler.RequireAuth(
+        http.HandlerFunc(documentTypeHandler.List),
+    ),
+)
 
 	// POST: Thêm loại tài liệu
-	mux.HandleFunc(
+	mux.Handle(
 		"POST /api/document-types",
-		documentTypeHandler.Create,
+		authHandler.RequireAuth(
+			http.HandlerFunc(documentTypeHandler.Create),
+		),
 	)
 
 	// PUT: Sửa loại tài liệu
-	mux.HandleFunc(
+	mux.Handle(
 		"PUT /api/document-types/{id}",
-		documentTypeHandler.Update,
+		authHandler.RequireAuth(
+			http.HandlerFunc(documentTypeHandler.Update),
+		),
 	)
 
 	// =====================================
@@ -150,21 +156,27 @@ func main() {
 	// =====================================
 
 	// GET: Danh sách tài liệu
-	mux.HandleFunc(
+	mux.Handle(
 		"GET /api/documents",
-		documentHandler.List,
+		authHandler.RequireAuth(
+			http.HandlerFunc(documentHandler.List),
+		),
 	)
 
 	// POST: Thêm tài liệu
-	mux.HandleFunc(
+	mux.Handle(
 		"POST /api/documents",
-		documentHandler.Create,
+		authHandler.RequireAuth(
+			http.HandlerFunc(documentHandler.Create),
+		),
 	)
 
 	// PUT: Sửa thông tin tài liệu
-	mux.HandleFunc(
+	mux.Handle(
 		"PUT /api/documents/{id}",
-		documentHandler.Update,
+		authHandler.RequireAuth(
+			http.HandlerFunc(documentHandler.Update),
+		),
 	)
 
 	// =====================================
@@ -172,49 +184,63 @@ func main() {
 	// =====================================
 
 	// GET: Danh sách file thuộc tài liệu
-	mux.HandleFunc(
+	mux.Handle(
 		"GET /api/documents/{id}/files",
-		documentFileHandler.List,
+		authHandler.RequireAuth(
+			http.HandlerFunc(documentFileHandler.List),
+		),
 	)
 
 	// POST: Upload file vào tài liệu
-	mux.HandleFunc(
+	mux.Handle(
 		"POST /api/documents/{id}/files",
-		documentFileHandler.Upload,
+		authHandler.RequireAuth(
+			http.HandlerFunc(documentFileHandler.Upload),
+		),
 	)
 
 	// GET: Xem file PDF hoặc ảnh
-	mux.HandleFunc(
+	mux.Handle(
 		"GET /api/files/{id}/view",
-		func(w http.ResponseWriter, r *http.Request) {
-			documentFileHandler.ServeFile(w, r, false)
-		},
+		authHandler.RequireAuth(
+			http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				documentFileHandler.ServeFile(w, r, false)
+			}),
+		),
 	)
 
 	// GET: Tải file về máy
-	mux.HandleFunc(
+	mux.Handle(
 		"GET /api/files/{id}/download",
-		func(w http.ResponseWriter, r *http.Request) {
-			documentFileHandler.ServeFile(w, r, true)
-		},
+		authHandler.RequireAuth(
+			http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				documentFileHandler.ServeFile(w, r, true)
+			}),
+		),
 	)
 
 	// DELETE: Xóa file đính kèm
-	mux.HandleFunc(
+	mux.Handle(
 		"DELETE /api/files/{id}",
-		documentFileHandler.Delete,
+		authHandler.RequireAuth(
+			http.HandlerFunc(documentFileHandler.Delete),
+		),
 	)
 
 	// Xóa loại tài liệu chưa được sử dụng.
-	mux.HandleFunc(
+	mux.Handle(
 		"DELETE /api/document-types/{id}",
-		documentTypeHandler.Delete,
+		authHandler.RequireAuth(
+			http.HandlerFunc(documentTypeHandler.Delete),
+		),
 	)
 
 	// Xóa hồ sơ chưa có file đính kèm.
-	mux.HandleFunc(
+	mux.Handle(
 		"DELETE /api/documents/{id}",
-		documentHandler.Delete,
+		authHandler.RequireAuth(
+			http.HandlerFunc(documentHandler.Delete),
+		),
 	)
 
 	// =====================================
@@ -222,24 +248,32 @@ func main() {
 	// =====================================
 
 	// GET: Lấy danh sách nhóm phân loại
-	mux.HandleFunc(
+	mux.Handle(
 		"GET /api/wmd-groups",
-		wmdGroupHandler.List,
+		authHandler.RequireAuth(
+			http.HandlerFunc(wmdGroupHandler.List),
+		),
 	)
 
 	// POST: Thêm nhóm phân loại VKHDHL
-	mux.HandleFunc(
+	mux.Handle(
 		"POST /api/wmd-groups",
-		wmdGroupHandler.Create,
+		authHandler.RequireAuth(
+			http.HandlerFunc(wmdGroupHandler.Create),
+		),
 	)
 	// PUT: Sửa nhóm phân loại VKHDHL.
-	mux.HandleFunc(
+	mux.Handle(
 		"PUT /api/wmd-groups/{id}",
-		wmdGroupHandler.Update,
+		authHandler.RequireAuth(
+			http.HandlerFunc(wmdGroupHandler.Update),
+		),
 	)
-	mux.HandleFunc(
+	mux.Handle(
 		"DELETE /api/wmd-groups/{id}",
-		wmdGroupHandler.Delete,
+		authHandler.RequireAuth(
+			http.HandlerFunc(wmdGroupHandler.Delete),
+		),
 	)
 
 	// =====================================
@@ -247,70 +281,105 @@ func main() {
 	// =====================================
 
 	// GET: Lấy danh sách loại VKHDHL.
-	mux.HandleFunc(
+	mux.Handle(
 		"GET /api/wmd-types",
-		wmdTypeHandler.List,
+		authHandler.RequireAuth(
+			http.HandlerFunc(wmdTypeHandler.List),
+		),
 	)
 
 	// POST: Thêm loại VKHDHL.
-	mux.HandleFunc(
+	mux.Handle(
 		"POST /api/wmd-types",
-		wmdTypeHandler.Create,
+		authHandler.RequireAuth(
+			http.HandlerFunc(wmdTypeHandler.Create),
+		),
 	)
 
 	// PUT: Cập nhật thông tin loại VKHDHL
-	mux.HandleFunc(
+	mux.Handle(
 		"PUT /api/wmd-types/{id}",
-		wmdTypeHandler.Update,
+		authHandler.RequireAuth(
+			http.HandlerFunc(wmdTypeHandler.Update),
+		),
 	)
-	mux.HandleFunc(
+	mux.Handle(
 		"DELETE /api/wmd-types/{id}",
-		wmdTypeHandler.Delete,
+		authHandler.RequireAuth(
+			http.HandlerFunc(wmdTypeHandler.Delete),
+		),
 	)
 	// =====================================
 	// UC5 - QUẢN LÝ NHÓM HÀNG HÓA LƯỠNG DỤNG
 	// =====================================
 
 	// GET - Danh sách
-	mux.HandleFunc(
+	mux.Handle(
 		"GET /api/dual-use-groups",
-		dualUseGroupHandler.List,
+		authHandler.RequireAuth(
+			http.HandlerFunc(dualUseGroupHandler.List),
+		),
 	)
 
 	// GET - Chi tiết
-	mux.HandleFunc(
+	mux.Handle(
 		"GET /api/dual-use-groups/{id}",
-		dualUseGroupHandler.Detail,
+		authHandler.RequireAuth(
+			http.HandlerFunc(dualUseGroupHandler.Detail),
+		),
 	)
 
 	// POST - Thêm nhóm
-	mux.HandleFunc(
+	mux.Handle(
 		"POST /api/dual-use-groups",
-		dualUseGroupHandler.Create,
+		authHandler.RequireAuth(
+			http.HandlerFunc(dualUseGroupHandler.Create),
+		),
 	)
 
 	// PUT - Cập nhật nhóm
-	mux.HandleFunc(
+	mux.Handle(
 		"PUT /api/dual-use-groups/{id}",
-		dualUseGroupHandler.Update,
+		authHandler.RequireAuth(
+			http.HandlerFunc(dualUseGroupHandler.Update),
+		),
 	)
 
 	// DELETE - Xóa nhóm hàng hóa lưỡng dụng
-	mux.HandleFunc(
+	mux.Handle(
 		"DELETE /api/dual-use-groups/{id}",
-		dualUseGroupHandler.Delete,
+		authHandler.RequireAuth(
+			http.HandlerFunc(dualUseGroupHandler.Delete),
+		),
 	)
 
 	// GET - Danh sách hàng hóa lưỡng dụng
-	mux.HandleFunc(
+	mux.Handle(
 		"GET /api/dual-use-goods",
-		dualUseGoodHandler.List,
+		authHandler.RequireAuth(
+			http.HandlerFunc(dualUseGoodHandler.List),
+		),
 	)
-	mux.HandleFunc("POST /api/dual-use-goods", dualUseGoodHandler.Create)
+	mux.Handle(
+		"POST /api/dual-use-goods",
+		authHandler.RequireAuth(
+			http.HandlerFunc(dualUseGoodHandler.Create),
+		),
+	)
 
-	mux.HandleFunc("PUT /api/dual-use-goods/{id}", dualUseGoodHandler.Update)
+	mux.Handle(
+		"PUT /api/dual-use-goods/{id}",
+		authHandler.RequireAuth(
+			http.HandlerFunc(dualUseGoodHandler.Update),
+		),
+	)
 
-	mux.HandleFunc("DELETE /api/dual-use-goods/{id}", dualUseGoodHandler.Delete)
+	mux.Handle(
+		"DELETE /api/dual-use-goods/{id}",
+		authHandler.RequireAuth(
+			http.HandlerFunc(dualUseGoodHandler.Delete),
+		),
+	)
 
 	// =====================================
 	// 10. KHỞI ĐỘNG HTTP SERVER

@@ -56,3 +56,38 @@ func (q *Queries) CreateUserSession(ctx context.Context, arg CreateUserSessionPa
 	)
 	return i, err
 }
+
+const getActiveUserSession = `-- name: GetActiveUserSession :one
+SELECT
+    s.id AS session_id,
+    s.user_id,
+    u.must_change_password
+FROM user_sessions AS s
+JOIN users AS u
+    ON u.id = s.user_id
+WHERE s.id = $1
+  AND s.user_id = $2
+  AND s.revoked_at IS NULL
+  AND s.expires_at > NOW()
+  AND u.status = 'active'
+  AND u.deleted_at IS NULL
+LIMIT 1
+`
+
+type GetActiveUserSessionParams struct {
+	SessionID int64 `json:"session_id"`
+	UserID    int64 `json:"user_id"`
+}
+
+type GetActiveUserSessionRow struct {
+	SessionID          int64 `json:"session_id"`
+	UserID             int64 `json:"user_id"`
+	MustChangePassword bool  `json:"must_change_password"`
+}
+
+func (q *Queries) GetActiveUserSession(ctx context.Context, arg GetActiveUserSessionParams) (GetActiveUserSessionRow, error) {
+	row := q.db.QueryRow(ctx, getActiveUserSession, arg.SessionID, arg.UserID)
+	var i GetActiveUserSessionRow
+	err := row.Scan(&i.SessionID, &i.UserID, &i.MustChangePassword)
+	return i, err
+}

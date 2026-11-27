@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
+import { apiFetch } from "../../apiFetch";
 
 type Props = {
   documentId: number;
@@ -29,7 +30,7 @@ export default function FileUploadModal({
     setSaving(true);
 
     try {
-      const response = await fetch(`/api/documents/${documentId}/files`, {
+      const response = await apiFetch(`/api/documents/${documentId}/files`, {
         method: "POST",
         body: formData,
       });
