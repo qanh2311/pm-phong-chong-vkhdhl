@@ -140,7 +140,6 @@ func (h *CountryHandler) Create(
 	}
 }
 
-
 // PUT /api/countries/{id}
 func (h *CountryHandler) Update(
 	w http.ResponseWriter,
@@ -159,7 +158,6 @@ func (h *CountryHandler) Update(
 		return
 	}
 
-	// Khi cập nhật, is_active là trường bắt buộc.
 	if input.IsActive == nil {
 		http.Error(
 			w,
@@ -186,11 +184,7 @@ func (h *CountryHandler) Update(
 		}
 
 		log.Printf("UpdateCountry: %v", err)
-		http.Error(
-			w,
-			"Có lỗi hệ thống, vui lòng thử lại",
-			http.StatusInternalServerError,
-		)
+		http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
 		return
 	}
 
@@ -200,7 +194,6 @@ func (h *CountryHandler) Update(
 		log.Printf("Encode updated country: %v", err)
 	}
 }
-
 
 // DELETE /api/countries/{id}
 func (h *CountryHandler) Delete(
@@ -244,7 +237,7 @@ func (h *CountryHandler) Delete(
 }
 
 func isValidCountryCodeFormat(code string) bool {
-	if len(code) != 3 {
+	if len(code) != 2 {
 		return false
 	}
 

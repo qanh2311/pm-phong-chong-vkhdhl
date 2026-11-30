@@ -23,12 +23,20 @@ type MenuSection = {
 };
 
 // ==========================================
-// CÁC BIỂU TƯỢNG SVG (SVG ICONS)
+// CÁC BIỂU TƯỢNG SVG
 // ==========================================
 
 function DashboardIcon({ className = "menu-icon" }: { className?: string }) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <rect width="7" height="9" x="3" y="3" rx="1" />
       <rect width="7" height="5" x="14" y="3" rx="1" />
       <rect width="7" height="9" x="14" y="12" rx="1" />
@@ -39,7 +47,15 @@ function DashboardIcon({ className = "menu-icon" }: { className?: string }) {
 
 function FolderDocIcon({ className = "menu-icon" }: { className?: string }) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z" />
     </svg>
   );
@@ -47,7 +63,15 @@ function FolderDocIcon({ className = "menu-icon" }: { className?: string }) {
 
 function TagIcon({ className = "menu-icon" }: { className?: string }) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z" />
       <path d="M7 7h.01" />
     </svg>
@@ -56,7 +80,15 @@ function TagIcon({ className = "menu-icon" }: { className?: string }) {
 
 function FileTextIcon({ className = "menu-icon" }: { className?: string }) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" />
       <polyline points="14 2 14 8 20 8" />
       <line x1="16" x2="8" y1="13" y2="13" />
@@ -68,7 +100,15 @@ function FileTextIcon({ className = "menu-icon" }: { className?: string }) {
 
 function ShieldAlertIcon({ className = "menu-icon" }: { className?: string }) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" />
       <line x1="12" x2="12" y1="8" y2="12" />
       <line x1="12" x2="12.01" y1="16" y2="16" />
@@ -78,7 +118,15 @@ function ShieldAlertIcon({ className = "menu-icon" }: { className?: string }) {
 
 function LayersIcon({ className = "menu-icon" }: { className?: string }) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <polygon points="12 2 2 7 12 12 22 7 12 2" />
       <polyline points="2 17 12 22 22 17" />
       <polyline points="2 12 12 17 22 12" />
@@ -88,7 +136,15 @@ function LayersIcon({ className = "menu-icon" }: { className?: string }) {
 
 function TargetIcon({ className = "menu-icon" }: { className?: string }) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <circle cx="12" cy="12" r="10" />
       <circle cx="12" cy="12" r="6" />
       <circle cx="12" cy="12" r="2" />
@@ -96,17 +152,41 @@ function TargetIcon({ className = "menu-icon" }: { className?: string }) {
   );
 }
 
-function ChevronDownIcon({ className = "chevron-icon" }: { className?: string }) {
+function ChevronDownIcon({
+  className = "chevron-icon",
+}: {
+  className?: string;
+}) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <polyline points="6 9 12 15 18 9" />
     </svg>
   );
 }
 
-function ShieldLogoIcon({ className = "logo-badge-icon" }: { className?: string }) {
+function ShieldLogoIcon({
+  className = "logo-badge-icon",
+}: {
+  className?: string;
+}) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" />
       <path d="m9 12 2 2 4-4" />
     </svg>
@@ -115,7 +195,15 @@ function ShieldLogoIcon({ className = "logo-badge-icon" }: { className?: string 
 
 function LogOutIcon({ className = "action-icon" }: { className?: string }) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
       <polyline points="16 17 21 12 16 7" />
       <line x1="21" x2="9" y1="12" y2="12" />
@@ -128,6 +216,12 @@ function LogOutIcon({ className = "action-icon" }: { className?: string }) {
 // ==========================================
 
 const menuSections: MenuSection[] = [
+  {
+    id: "master-data",
+    label: "Danh mục dùng chung",
+    icon: LayersIcon,
+    items: [{ id: "countries", label: "Quốc gia", icon: TagIcon }],
+  },
   {
     id: "documents",
     label: "Quản lý tài liệu",
@@ -157,7 +251,7 @@ const menuSections: MenuSection[] = [
         icon: TagIcon,
       },
       {
-        id:"dual-use-goods",
+        id: "dual-use-goods",
         label: "Hàng hóa lưỡng dụng",
         icon: TargetIcon,
       },
@@ -175,8 +269,8 @@ export default function Sidebar({
   onLogout,
   user,
 }: SidebarProps) {
-  // Trạng thái mở/đóng từng section (Accordion). Mặc định tất cả đều mở
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
+    "master-data": true,
     documents: true,
     wmd: true,
   });
@@ -198,7 +292,7 @@ export default function Sidebar({
 
   return (
     <aside className="sidebar">
-      {/* 1. Header Logo & Tên ứng dụng */}
+      {/* Header Logo & Tên ứng dụng */}
       <div className="sidebar-logo">
         <div className="logo-badge">
           <ShieldLogoIcon className="logo-badge-icon" />
@@ -212,9 +306,8 @@ export default function Sidebar({
         </div>
       </div>
 
-      {/* 2. Menu Điều Hướng (Cuộn độc lập) */}
+      {/* Menu Điều Hướng */}
       <nav className="sidebar-menu" aria-label="Điều hướng chính">
-        {/* Nút Tổng quan */}
         <div className="sidebar-single-item">
           <button
             className={`sidebar-link${currentPage === "dashboard" ? " active" : ""}`}
@@ -227,11 +320,12 @@ export default function Sidebar({
           </button>
         </div>
 
-        {/* Các Accordion Section */}
         {menuSections.map((section) => {
           const isOpen = openSections[section.id] ?? true;
           const SectionIcon = section.icon;
-          const hasActiveChild = section.items.some((item) => item.id === currentPage);
+          const hasActiveChild = section.items.some(
+            (item) => item.id === currentPage,
+          );
 
           return (
             <div
@@ -240,7 +334,6 @@ export default function Sidebar({
               }`}
               key={section.id}
             >
-              {/* Header của Section có thể Click để đóng/mở */}
               <button
                 type="button"
                 className="sidebar-section-header"
@@ -256,7 +349,6 @@ export default function Sidebar({
                 />
               </button>
 
-              {/* Danh sách mục con trong Section */}
               <div className="sidebar-section-links-wrapper">
                 <div className="sidebar-section-links">
                   {section.items.map((item) => {
@@ -283,7 +375,7 @@ export default function Sidebar({
         })}
       </nav>
 
-      {/* 3. Footer người dùng (User Profile & Đăng xuất) */}
+      {/* Footer người dùng */}
       <div className="sidebar-footer">
         <div className="user-profile">
           <div className="user-avatar-wrap">

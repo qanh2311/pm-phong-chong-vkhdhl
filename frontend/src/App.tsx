@@ -7,14 +7,22 @@ import {
   useLocation,
   useNavigate,
 } from "react-router-dom";
+
 import DashboardLayout from "./layouts/DashboardLayout";
+
 import DocumentTypesPage from "./pages/documents/DocumentTypesPage";
 import DocumentsPage from "./pages/documents/DocumentsPage";
+
 import WMDGroupsPage from "./pages/wmd/WMDGroupsPage";
 import WMDTypesPage from "./pages/wmd/WMDTypesPage";
+
 import DualUseGroupsPage from "./pages/dualUse/DualUseGroupsPage";
 import DualUseGoodsPage from "./pages/dualUse/DualUseGoodsPage";
+
+import CountriesPage from "./pages/CountriesPage";
+
 import LoginPage, { type LoginUser } from "./pages/LoginPage";
+
 import "./App.css";
 
 const pageRoutes: Record<string, string> = {
@@ -25,6 +33,7 @@ const pageRoutes: Record<string, string> = {
   "wmd-types": "/wmd-types",
   "dual-use-groups": "/dual-use-groups",
   "dual-use-goods": "/dual-use-goods",
+  countries: "/countries",
 };
 
 const pageTitles: Record<string, string> = {
@@ -35,10 +44,12 @@ const pageTitles: Record<string, string> = {
   "wmd-types": "Quản lý loại VKHDHL",
   "dual-use-groups": "Quản lý nhóm hàng hóa lưỡng dụng",
   "dual-use-goods": "Quản lý hàng hóa lưỡng dụng",
+  countries: "Quản lý quốc gia",
 };
 
 function readStoredUser(): LoginUser | null {
   const stored = sessionStorage.getItem("login_user");
+
   if (!stored) return null;
 
   try {
@@ -59,11 +70,11 @@ function AuthenticatedLayout({
 }) {
   const location = useLocation();
   const navigate = useNavigate();
+
   const currentPage =
     Object.entries(pageRoutes).find(
       ([, path]) =>
-        path === location.pathname ||
-        location.pathname.startsWith(`${path}/`),
+        path === location.pathname || location.pathname.startsWith(`${path}/`),
     )?.[0] ?? "not-found";
 
   return (
@@ -72,6 +83,7 @@ function AuthenticatedLayout({
       currentPage={currentPage}
       onNavigate={(page) => {
         const path = pageRoutes[page];
+
         if (path) navigate(path);
       }}
       onLogout={onLogout}
@@ -88,36 +100,36 @@ function App() {
   const handleLogin = (nextUser: LoginUser, accessToken: string) => {
     sessionStorage.setItem("login_user", JSON.stringify(nextUser));
     sessionStorage.setItem("access_token", accessToken);
+
     setUser(nextUser);
   };
 
-  
-const handleLogout = async () => {
-  try {
-    // 1. Gọi backend để thu hồi session.
-    const response = await fetch("/api/logout", {
-      method: "POST",
-      credentials: "same-origin",
-    });
+  const handleLogout = async () => {
+    try {
+      // 1. Gọi backend để thu hồi session.
+      const response = await fetch("/api/logout", {
+        method: "POST",
+        credentials: "same-origin",
+      });
 
-    if (!response.ok) {
-      throw new Error("Không thể đăng xuất");
+      if (!response.ok) {
+        throw new Error("Không thể đăng xuất");
+      }
+
+      // 2. Xóa thông tin đăng nhập trên frontend.
+      sessionStorage.removeItem("login_user");
+      sessionStorage.removeItem("access_token");
+
+      // 3. Cập nhật trạng thái React.
+      setUser(null);
+    } catch {
+      window.alert("Đăng xuất thất bại. Vui lòng kiểm tra kết nối và thử lại.");
     }
-
-    // 2. Xóa thông tin đăng nhập trên frontend.
-    sessionStorage.removeItem("login_user");
-    sessionStorage.removeItem("access_token");
-
-    // 3. Cập nhật trạng thái React.
-    setUser(null);
-  } catch {
-    window.alert("Đăng xuất thất bại. Vui lòng kiểm tra kết nối và thử lại.");
-  }
-};
-
+  };
 
   return (
     <Routes>
+      {/* Trang đăng nhập */}
       <Route
         path="/login"
         element={
@@ -128,9 +140,9 @@ const handleLogout = async () => {
           )
         }
       />
-      <Route
-        element={user ? <Outlet /> : <Navigate to="/login" replace />}
-      >
+
+      {/* Các trang yêu cầu đăng nhập */}
+      <Route element={user ? <Outlet /> : <Navigate to="/login" replace />}>
         <Route
           element={
             user ? (
@@ -139,6 +151,8 @@ const handleLogout = async () => {
           }
         >
           <Route index element={<Navigate to="/dashboard" replace />} />
+
+          {/* Dashboard */}
           <Route
             path="dashboard"
             element={
@@ -148,27 +162,32 @@ const handleLogout = async () => {
               </section>
             }
           />
+
+          {/* Documents */}
           <Route path="document-types" element={<DocumentTypesPage />} />
           <Route path="document-types/new" element={<DocumentTypesPage />} />
           <Route
             path="document-types/:id/edit"
             element={<DocumentTypesPage />}
           />
+
           <Route path="documents" element={<DocumentsPage />} />
           <Route path="documents/new" element={<DocumentsPage />} />
           <Route path="documents/:id" element={<DocumentsPage />} />
           <Route path="documents/:id/edit" element={<DocumentsPage />} />
-          <Route
-            path="documents/:id/files/new"
-            element={<DocumentsPage />}
-          />
+          <Route path="documents/:id/files/new" element={<DocumentsPage />} />
+
+          {/* WMD */}
           <Route path="wmd-groups" element={<WMDGroupsPage />} />
           <Route path="wmd-groups/new" element={<WMDGroupsPage />} />
           <Route path="wmd-groups/:id/edit" element={<WMDGroupsPage />} />
+
           <Route path="wmd-types" element={<WMDTypesPage />} />
           <Route path="wmd-types/new" element={<WMDTypesPage />} />
           <Route path="wmd-types/:id" element={<WMDTypesPage />} />
           <Route path="wmd-types/:id/edit" element={<WMDTypesPage />} />
+
+          {/* Dual Use */}
           <Route path="dual-use-groups" element={<DualUseGroupsPage />} />
           <Route path="dual-use-groups/new" element={<DualUseGroupsPage />} />
           <Route path="dual-use-groups/:id" element={<DualUseGroupsPage />} />
@@ -176,6 +195,7 @@ const handleLogout = async () => {
             path="dual-use-groups/:id/edit"
             element={<DualUseGroupsPage />}
           />
+
           <Route path="dual-use-goods" element={<DualUseGoodsPage />} />
           <Route path="dual-use-goods/new" element={<DualUseGoodsPage />} />
           <Route path="dual-use-goods/:id" element={<DualUseGoodsPage />} />
@@ -183,6 +203,11 @@ const handleLogout = async () => {
             path="dual-use-goods/:id/edit"
             element={<DualUseGoodsPage />}
           />
+
+          {/* Countries */}
+          <Route path="countries" element={<CountriesPage />} />
+
+          {/* 404 */}
           <Route
             path="*"
             element={
