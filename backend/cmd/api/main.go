@@ -29,7 +29,7 @@ func main() {
 	// 1.1 Đọc khóa ký JWT
 	// Đọc khóa Base64 từ biến môi trường
 	jwtSecretBase64 := strings.TrimSpace(
-		os. Getenv("JWT_SECRET_BASE64"),
+		os.Getenv("JWT_SECRET_BASE64"),
 	)
 
 	// Giải mã Base64 thành []byte
@@ -43,7 +43,6 @@ func main() {
 			"JWT_SECRET_BASE64 không hợp lệ: yêu cầu khóa 32 byte được mã hóa Base64",
 		)
 	}
-
 
 	// =====================================
 	// 2. KẾT NỐI POSTGRESQL
@@ -103,6 +102,10 @@ func main() {
 	sessionRepo := repositories.NewUserSessionRepository(queries)
 	authHandler := handlers.NewAuthHandler(userRepo, sessionRepo, jwtKey)
 
+	// 4.8. UC13 - Quản lý danh mục quốc gia
+	countryRepo := repositories.NewCountryRepository(queries, pool)
+	countryHandler := handlers.NewCountryHandler(countryRepo)
+
 	// =====================================
 	// 5. KHỞI TẠO HTTP ROUTER
 	// =====================================
@@ -129,18 +132,17 @@ func main() {
 	// API đăng xuất
 	mux.HandleFunc("POST /api/logout", authHandler.Logout)
 
-
 	// =====================================
 	// 7. API QUẢN LÝ LOẠI TÀI LIỆU
 	// =====================================
 
 	// GET: Danh sách loại tài liệu - yêu cầu đăng nhập
-mux.Handle(
-    "GET /api/document-types",
-    authHandler.RequireAuth(
-        http.HandlerFunc(documentTypeHandler.List),
-    ),
-)
+	mux.Handle(
+		"GET /api/document-types",
+		authHandler.RequireAuth(
+			http.HandlerFunc(documentTypeHandler.List),
+		),
+	)
 
 	// POST: Thêm loại tài liệu
 	mux.Handle(
@@ -387,8 +389,50 @@ mux.Handle(
 			http.HandlerFunc(dualUseGoodHandler.Delete),
 		),
 	)
+	// =====================================
+	// UC13 - QUẢN LÝ DANH MỤC QUỐC GIA
+	// =====================================
 
-	
+	// GET - Danh sách quốc gia
+	mux.Handle(
+		"GET /api/countries",
+		authHandler.RequireAuth(
+			http.HandlerFunc(countryHandler.List),
+		),
+	)
+
+	// GET - Chi tiết quốc gia
+	mux.Handle(
+		"GET /api/countries/{id}",
+		authHandler.RequireAuth(
+			http.HandlerFunc(countryHandler.GetByID),
+		),
+	)
+
+	// POST - Thêm quốc gia
+	mux.Handle(
+		"POST /api/countries",
+		authHandler.RequireAuth(
+			http.HandlerFunc(countryHandler.Create),
+		),
+	)
+
+	// PUT - Cập nhật quốc gia
+	mux.Handle(
+		"PUT /api/countries/{id}",
+		authHandler.RequireAuth(
+			http.HandlerFunc(countryHandler.Update),
+		),
+	)
+
+	// DELETE - Xóa quốc gia
+	mux.Handle(
+		"DELETE /api/countries/{id}",
+		authHandler.RequireAuth(
+			http.HandlerFunc(countryHandler.Delete),
+		),
+	)
+
 	// =====================================
 	// 10. KHỞI ĐỘNG HTTP SERVER
 	// =====================================

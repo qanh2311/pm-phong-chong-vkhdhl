@@ -11,6 +11,82 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countCountryReferences = `-- name: CountCountryReferences :one
+SELECT
+    (
+        SELECT COUNT(*)
+        FROM legal_document
+        WHERE country_id = $1::bigint
+    )
+    +
+    (
+        SELECT COUNT(*)
+        FROM designated_entity
+        WHERE country_id = $1::bigint
+    ) AS reference_count
+`
+
+func (q *Queries) CountCountryReferences(ctx context.Context, id int64) (int32, error) {
+	row := q.db.QueryRow(ctx, countCountryReferences, id)
+	var reference_count int32
+	err := row.Scan(&reference_count)
+	return reference_count, err
+}
+
+const createCountry = `-- name: CreateCountry :one
+INSERT INTO country (
+    code,
+    name,
+    name_en,
+    is_active
+)
+VALUES (
+    UPPER(TRIM($1::text)),
+    TRIM($2::text),
+    NULLIF(TRIM($3::text), ''),
+    $4::boolean
+)
+RETURNING
+    id,
+    code,
+    name,
+    name_en,
+    is_active
+`
+
+type CreateCountryParams struct {
+	Code     string      `json:"code"`
+	Name     string      `json:"name"`
+	NameEn   pgtype.Text `json:"name_en"`
+	IsActive bool        `json:"is_active"`
+}
+
+type CreateCountryRow struct {
+	ID       int64       `json:"id"`
+	Code     string      `json:"code"`
+	Name     string      `json:"name"`
+	NameEn   pgtype.Text `json:"name_en"`
+	IsActive bool        `json:"is_active"`
+}
+
+func (q *Queries) CreateCountry(ctx context.Context, arg CreateCountryParams) (CreateCountryRow, error) {
+	row := q.db.QueryRow(ctx, createCountry,
+		arg.Code,
+		arg.Name,
+		arg.NameEn,
+		arg.IsActive,
+	)
+	var i CreateCountryRow
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.Name,
+		&i.NameEn,
+		&i.IsActive,
+	)
+	return i, err
+}
+
 const getCountryByID = `-- name: GetCountryByID :one
 SELECT
     id,
@@ -111,4 +187,74 @@ func (q *Queries) ListCountries(ctx context.Context, arg ListCountriesParams) ([
 		return nil, err
 	}
 	return items, nil
+}
+
+const softDeleteCountry = `-- name: SoftDeleteCountry :execrows
+UPDATE country
+SET
+    deleted_at = NOW(),
+    updated_at = NOW()
+WHERE id = $1::bigint
+  AND deleted_at IS NULL
+`
+
+func (q *Queries) SoftDeleteCountry(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, softDeleteCountry, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updateCountry = `-- name: UpdateCountry :one
+UPDATE country
+SET
+    code = UPPER(TRIM($1::text)),
+    name = TRIM($2::text),
+    name_en = NULLIF(TRIM($3::text), ''),
+    is_active = $4::boolean,
+    updated_at = NOW()
+WHERE id = $5::bigint
+  AND deleted_at IS NULL
+RETURNING
+    id,
+    code,
+    name,
+    name_en,
+    is_active
+`
+
+type UpdateCountryParams struct {
+	Code     string      `json:"code"`
+	Name     string      `json:"name"`
+	NameEn   pgtype.Text `json:"name_en"`
+	IsActive bool        `json:"is_active"`
+	ID       int64       `json:"id"`
+}
+
+type UpdateCountryRow struct {
+	ID       int64       `json:"id"`
+	Code     string      `json:"code"`
+	Name     string      `json:"name"`
+	NameEn   pgtype.Text `json:"name_en"`
+	IsActive bool        `json:"is_active"`
+}
+
+func (q *Queries) UpdateCountry(ctx context.Context, arg UpdateCountryParams) (UpdateCountryRow, error) {
+	row := q.db.QueryRow(ctx, updateCountry,
+		arg.Code,
+		arg.Name,
+		arg.NameEn,
+		arg.IsActive,
+		arg.ID,
+	)
+	var i UpdateCountryRow
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.Name,
+		&i.NameEn,
+		&i.IsActive,
+	)
+	return i, err
 }
