@@ -123,7 +123,7 @@ func (repo *CountryRepository) Create(
 				String: input.NameEn,
 				Valid:  input.NameEn != "",
 			},
-			IsActive: input.IsActive,
+			IsActive: *input.IsActive,
 		},
 	)
 
@@ -156,7 +156,7 @@ func (repo *CountryRepository) Update(
 				String: input.NameEn,
 				Valid:  input.NameEn != "",
 			},
-			IsActive: input.IsActive,
+			IsActive: *input.IsActive,
 		},
 	)
 

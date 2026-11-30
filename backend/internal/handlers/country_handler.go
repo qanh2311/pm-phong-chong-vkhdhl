@@ -96,6 +96,7 @@ func (h *CountryHandler) GetByID(
 }
 
 // POST /api/countries
+
 func (h *CountryHandler) Create(
 	w http.ResponseWriter,
 	r *http.Request,
@@ -109,6 +110,15 @@ func (h *CountryHandler) Create(
 	if !validateCountryInput(w, &input) {
 		return
 	}
+
+	// Mặc định quốc gia được kích hoạt nếu không truyền is_active.
+	isActive := true
+
+	if input.IsActive != nil {
+		isActive = *input.IsActive
+	}
+
+	input.IsActive = &isActive
 
 	created, err := h.repo.Create(r.Context(), input)
 
@@ -217,6 +227,20 @@ func (h *CountryHandler) Delete(
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func isValidCountryCodeFormat(code string) bool {
+	if len(code) != 3 {
+		return false
+	}
+
+	for _, char := range code {
+		if char < 'A' || char > 'Z' {
+			return false
+		}
+	}
+
+	return true
+}
+
 // Chuẩn hóa và kiểm tra dữ liệu quốc gia.
 func validateCountryInput(
 	w http.ResponseWriter,
@@ -226,12 +250,15 @@ func validateCountryInput(
 	input.Name = strings.TrimSpace(input.Name)
 	input.NameEn = strings.TrimSpace(input.NameEn)
 
-	codeLength := utf8.RuneCountInString(input.Code)
 	nameLength := utf8.RuneCountInString(input.Name)
 	nameEnLength := utf8.RuneCountInString(input.NameEn)
 
-	if codeLength != 3 {
-		http.Error(w, "Mã quốc gia phải gồm đúng 3 ký tự ISO alpha-3", http.StatusBadRequest)
+	if !isValidCountryCodeFormat(input.Code) {
+		http.Error(
+			w,
+			"Mã quốc gia phải gồm đúng 3 chữ cái tiếng Anh (A-Z)",
+			http.StatusBadRequest,
+		)
 		return false
 	}
 

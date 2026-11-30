@@ -13,5 +13,5 @@ type CreateCountryRequest struct {
 	Code     string `json:"code"`
 	Name     string `json:"name"`
 	NameEn   string `json:"name_en"`
-	IsActive bool   `json:"is_active"`
+	IsActive *bool  `json:"is_active"`
 }
