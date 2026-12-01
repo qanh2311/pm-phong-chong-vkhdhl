@@ -385,14 +385,6 @@ export default function CountriesPage() {
             Số quốc gia tìm thấy: <strong>{countries.length}</strong>
           </p>
 
-          {countries.some((country) => (country.reference_count ?? 0) > 0) && (
-            <p className="info-message" role="status">
-              Lưu ý: Các quốc gia đang có dữ liệu liên kết (cơ quan ban hành,
-              văn bản pháp luật hoặc đối tượng bị chỉ định) sẽ hiển thị thông
-              báo và bị khóa nút xóa.
-            </p>
-          )}
-
           <div className="table-scroll responsive-cards">
             <table className="document-types-table">
               <thead>
@@ -402,15 +394,13 @@ export default function CountriesPage() {
                   <th>Tên quốc gia</th>
                   <th>Tên tiếng Anh</th>
                   <th>Trạng thái</th>
-                  <th>Dữ liệu liên kết</th>
                   <th>Thao tác</th>
                 </tr>
               </thead>
 
               <tbody>
                 {sortedCountries.map((country, index) => {
-                  const referenceCount = country.reference_count ?? 0;
-                  const isLinked = referenceCount > 0;
+                  const isLinked = (country.reference_count ?? 0) > 0;
 
                   return (
                     <tr key={country.id}>
@@ -434,20 +424,6 @@ export default function CountriesPage() {
                             ? "Đang hoạt động"
                             : "Ngừng hoạt động"}
                         </span>
-                      </td>
-                      <td data-label="Dữ liệu liên kết">
-                        {isLinked ? (
-                          <span
-                            className="status-badge status-linked"
-                            title="Không thể xóa quốc gia vì vẫn còn cơ quan ban hành hoặc dữ liệu nghiệp vụ khác đang liên kết."
-                          >
-                            Đang liên kết ({referenceCount})
-                          </span>
-                        ) : (
-                          <span className="status-badge status-neutral">
-                            Chưa liên kết
-                          </span>
-                        )}
                       </td>
                       <td data-label="Thao tác">
                         <div className="file-actions">
