@@ -106,6 +106,14 @@ func main() {
 	countryRepo := repositories.NewCountryRepository(queries, pool)
 	countryHandler := handlers.NewCountryHandler(countryRepo)
 
+	// 4.9. UC8 - Quản lý loại văn bản pháp lý và cơ quan ban hành
+legalDocTypeRepo := repositories.NewLegalDocTypeRepository(queries, pool)
+legalDocTypeHandler := handlers.NewLegalDocTypeHandler(legalDocTypeRepo)
+
+issuingAuthorityRepo := repositories.NewIssuingAuthorityRepository(queries, pool)
+issuingAuthorityHandler := handlers.NewIssuingAuthorityHandler(issuingAuthorityRepo)
+
+
 	// =====================================
 	// 5. KHỞI TẠO HTTP ROUTER
 	// =====================================
@@ -432,6 +440,94 @@ func main() {
 			http.HandlerFunc(countryHandler.Delete),
 		),
 	)
+
+	// =====================================
+// UC8 - QUẢN LÝ LOẠI VĂN BẢN PHÁP LÝ
+// =====================================
+
+// GET - Danh sách loại văn bản pháp lý
+mux.Handle(
+    "GET /api/legal-doc-types",
+    authHandler.RequireAuth(
+        http.HandlerFunc(legalDocTypeHandler.List),
+    ),
+)
+
+// GET - Chi tiết loại văn bản pháp lý
+mux.Handle(
+    "GET /api/legal-doc-types/{id}",
+    authHandler.RequireAuth(
+        http.HandlerFunc(legalDocTypeHandler.Get),
+    ),
+)
+
+// POST - Thêm loại văn bản pháp lý
+mux.Handle(
+    "POST /api/legal-doc-types",
+    authHandler.RequireAuth(
+        http.HandlerFunc(legalDocTypeHandler.Create),
+    ),
+)
+
+// PUT - Cập nhật loại văn bản pháp lý
+mux.Handle(
+    "PUT /api/legal-doc-types/{id}",
+    authHandler.RequireAuth(
+        http.HandlerFunc(legalDocTypeHandler.Update),
+    ),
+)
+
+// DELETE - Xóa loại văn bản pháp lý
+mux.Handle(
+    "DELETE /api/legal-doc-types/{id}",
+    authHandler.RequireAuth(
+        http.HandlerFunc(legalDocTypeHandler.Delete),
+    ),
+)
+
+// =====================================
+// UC8 - QUẢN LÝ CƠ QUAN BAN HÀNH
+// =====================================
+
+// GET - Danh sách cơ quan ban hành
+mux.Handle(
+    "GET /api/issuing-authorities",
+    authHandler.RequireAuth(
+        http.HandlerFunc(issuingAuthorityHandler.List),
+    ),
+)
+
+// GET - Chi tiết cơ quan ban hành
+mux.Handle(
+    "GET /api/issuing-authorities/{id}",
+    authHandler.RequireAuth(
+        http.HandlerFunc(issuingAuthorityHandler.Get),
+    ),
+)
+
+// POST - Thêm cơ quan ban hành
+mux.Handle(
+    "POST /api/issuing-authorities",
+    authHandler.RequireAuth(
+        http.HandlerFunc(issuingAuthorityHandler.Create),
+    ),
+)
+
+// PUT - Cập nhật cơ quan ban hành
+mux.Handle(
+    "PUT /api/issuing-authorities/{id}",
+    authHandler.RequireAuth(
+        http.HandlerFunc(issuingAuthorityHandler.Update),
+    ),
+)
+
+// DELETE - Xóa cơ quan ban hành
+mux.Handle(
+    "DELETE /api/issuing-authorities/{id}",
+    authHandler.RequireAuth(
+        http.HandlerFunc(issuingAuthorityHandler.Delete),
+    ),
+)
 
 	// =====================================
 	// 10. KHỞI ĐỘNG HTTP SERVER
