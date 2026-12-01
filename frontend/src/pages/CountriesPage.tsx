@@ -10,6 +10,7 @@ type Country = {
   name: string;
   name_en: string | null;
   is_active: boolean;
+  reference_count?: number;
 };
 
 type CountryStatus = "all" | "active" | "inactive";
@@ -45,7 +46,10 @@ export default function CountriesPage() {
   const [form, setForm] = useState<CountryForm>(emptyForm);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
-  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Country | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+  const [deleteLocked, setDeleteLocked] = useState(false);
 
   const isCreateRoute = location.pathname === "/countries/new";
   const isEditRoute = location.pathname.endsWith("/edit");
@@ -216,35 +220,67 @@ export default function CountriesPage() {
     }
   }
 
-  async function deleteCountry(country: Country) {
-    if (
-      deletingId !== null ||
-      !window.confirm(`Xóa quốc gia "${country.name}"?`)
-    ) {
+  function openDelete(country: Country) {
+    setDeleteTarget(country);
+    setDeleteError("");
+    setDeleteLocked((country.reference_count ?? 0) > 0);
+    setNotice("");
+  }
+
+  function closeDelete() {
+    if (deleting) return;
+    setDeleteTarget(null);
+    setDeleteError("");
+    setDeleteLocked(false);
+  }
+
+  async function deleteCountry() {
+    if (!deleteTarget || deleting || deleteLocked) {
       return;
     }
 
-    setDeletingId(country.id);
-    setError("");
+    setDeleting(true);
+    setDeleteError("");
     setNotice("");
 
     try {
-      const response = await apiFetch(`/api/countries/${country.id}`, {
+      const response = await apiFetch(`/api/countries/${deleteTarget.id}`, {
         method: "DELETE",
       });
 
       if (!response.ok) {
-        throw new Error(
-          await apiErrorMessage(response, "Không thể xóa quốc gia"),
+        const message = await apiErrorMessage(
+          response,
+          "Không thể xóa quốc gia",
         );
+
+        if (response.status === 409) {
+          setDeleteLocked(true);
+          setCountries((current) =>
+            current.map((item) =>
+              item.id === deleteTarget.id
+                ? {
+                    ...item,
+                    reference_count: Math.max(item.reference_count ?? 0, 1),
+                  }
+                : item,
+            ),
+          );
+          setRefreshKey((key) => key + 1);
+        }
+
+        throw new Error(message);
       }
 
+      setDeleteTarget(null);
+      setDeleteError("");
+      setDeleteLocked(false);
       setNotice("Xóa quốc gia thành công.");
       setRefreshKey((key) => key + 1);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Có lỗi xảy ra");
+      setDeleteError(err instanceof Error ? err.message : "Có lỗi xảy ra");
     } finally {
-      setDeletingId(null);
+      setDeleting(false);
     }
   }
 
@@ -321,6 +357,18 @@ export default function CountriesPage() {
             <option value="inactive">Ngừng hoạt động</option>
           </select>
         </label>
+
+        <button
+          type="button"
+          className="refresh-btn secondary-btn"
+          disabled={!search && status === "all"}
+          onClick={() => {
+            setSearch("");
+            setStatus("all");
+          }}
+        >
+          Xóa bộ lọc
+        </button>
       </div>
 
       {loading && <p>Đang tải dữ liệu...</p>}
@@ -337,7 +385,15 @@ export default function CountriesPage() {
             Số quốc gia tìm thấy: <strong>{countries.length}</strong>
           </p>
 
-          <div className="table-scroll">
+          {countries.some((country) => (country.reference_count ?? 0) > 0) && (
+            <p className="info-message" role="status">
+              Lưu ý: Các quốc gia đang có dữ liệu liên kết (cơ quan ban hành,
+              văn bản pháp luật hoặc đối tượng bị chỉ định) sẽ hiển thị thông
+              báo và bị khóa nút xóa.
+            </p>
+          )}
+
+          <div className="table-scroll responsive-cards">
             <table className="document-types-table">
               <thead>
                 <tr>
@@ -346,56 +402,145 @@ export default function CountriesPage() {
                   <th>Tên quốc gia</th>
                   <th>Tên tiếng Anh</th>
                   <th>Trạng thái</th>
+                  <th>Dữ liệu liên kết</th>
                   <th>Thao tác</th>
                 </tr>
               </thead>
 
               <tbody>
-                {sortedCountries.map((country, index) => (
-                  <tr key={country.id}>
-                    <td>{index + 1}</td>
-                    <td>
-                      <strong>{country.code}</strong>
-                    </td>
-                    <td>{country.name}</td>
-                    <td>{country.name_en || "—"}</td>
-                    <td>
-                      {country.is_active ? "Đang hoạt động" : "Ngừng hoạt động"}
-                    </td>
-                    <td>
-                      <div className="file-actions">
-                        <button
-                          type="button"
-                          className="table-action"
-                          disabled={saving || deletingId !== null}
-                          onClick={() => openEdit(country)}
+                {sortedCountries.map((country, index) => {
+                  const referenceCount = country.reference_count ?? 0;
+                  const isLinked = referenceCount > 0;
+
+                  return (
+                    <tr key={country.id}>
+                      <td data-label="STT">{index + 1}</td>
+                      <td data-label="Mã quốc gia">
+                        <strong>{country.code}</strong>
+                      </td>
+                      <td data-label="Tên quốc gia">{country.name}</td>
+                      <td data-label="Tên tiếng Anh">
+                        {country.name_en || "—"}
+                      </td>
+                      <td data-label="Trạng thái">
+                        <span
+                          className={`status-badge ${
+                            country.is_active
+                              ? "status-active"
+                              : "status-inactive"
+                          }`}
                         >
-                          Sửa
-                        </button>
-                        <button
-                          type="button"
-                          className="delete-file-btn"
-                          disabled={saving || deletingId !== null}
-                          onClick={() => void deleteCountry(country)}
-                        >
-                          {deletingId === country.id ? "Đang xóa..." : "Xóa"}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                          {country.is_active
+                            ? "Đang hoạt động"
+                            : "Ngừng hoạt động"}
+                        </span>
+                      </td>
+                      <td data-label="Dữ liệu liên kết">
+                        {isLinked ? (
+                          <span
+                            className="status-badge status-linked"
+                            title="Không thể xóa quốc gia vì vẫn còn cơ quan ban hành hoặc dữ liệu nghiệp vụ khác đang liên kết."
+                          >
+                            Đang liên kết ({referenceCount})
+                          </span>
+                        ) : (
+                          <span className="status-badge status-neutral">
+                            Chưa liên kết
+                          </span>
+                        )}
+                      </td>
+                      <td data-label="Thao tác">
+                        <div className="file-actions">
+                          <button
+                            type="button"
+                            className="table-action"
+                            disabled={saving || deleting}
+                            onClick={() => openEdit(country)}
+                          >
+                            Sửa
+                          </button>
+                          <button
+                            type="button"
+                            className={`delete-file-btn${
+                              isLinked ? " is-locked" : ""
+                            }`}
+                            disabled={saving || deleting || isLinked}
+                            title={
+                              isLinked
+                                ? "Không thể xóa quốc gia vì vẫn còn cơ quan ban hành hoặc dữ liệu nghiệp vụ khác đang liên kết."
+                                : `Xóa quốc gia ${country.name}`
+                            }
+                            onClick={() => openDelete(country)}
+                          >
+                            {isLinked ? "Khóa xóa" : "Xóa"}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
 
           {countries.length === 0 && (
             <p className="empty-message">
-              {search.trim()
+              {search.trim() || status !== "all"
                 ? "Không tìm thấy quốc gia phù hợp."
                 : "Chưa có quốc gia nào."}
             </p>
           )}
         </>
+      )}
+
+      {deleteTarget && (
+        <div className="modal-overlay">
+          <div
+            className="entry-form"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-country-title"
+          >
+            <h3 id="delete-country-title">Xác nhận xóa quốc gia</h3>
+            <p>
+              Bạn có chắc chắn muốn xóa quốc gia{" "}
+              <strong>{deleteTarget.name}</strong> ({deleteTarget.code}) không?
+            </p>
+            <p className="record-count" style={{ margin: "4px 0" }}>
+              Nếu quốc gia đang có cơ quan ban hành hoặc dữ liệu nghiệp vụ khác
+              liên kết, hệ thống sẽ thông báo và khóa xóa.
+            </p>
+
+            {deleteError && (
+              <p className="error-message" role="alert">
+                {deleteError}
+              </p>
+            )}
+
+            <div className="form-actions">
+              <button
+                type="button"
+                className="refresh-btn secondary-btn"
+                disabled={deleting}
+                onClick={closeDelete}
+              >
+                {deleteLocked ? "Đóng" : "Hủy"}
+              </button>
+              <button
+                type="button"
+                className={`delete-file-btn${deleteLocked ? " is-locked" : ""}`}
+                disabled={deleting || deleteLocked}
+                onClick={() => void deleteCountry()}
+              >
+                {deleting
+                  ? "Đang xóa..."
+                  : deleteLocked
+                    ? "Đã khóa xóa"
+                    : "Xác nhận xóa"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {formOpen && (

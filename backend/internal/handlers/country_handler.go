@@ -209,17 +209,7 @@ func (h *CountryHandler) Delete(
 
 	err = h.repo.Delete(r.Context(), id)
 
-	if errors.Is(err, pgx.ErrNoRows) {
-		http.Error(w, "Không tìm thấy quốc gia", http.StatusNotFound)
-		return
-	}
-
-	if errors.Is(err, repositories.ErrCountryInUse) {
-		http.Error(
-			w,
-			err.Error(),
-			http.StatusConflict,
-		)
+	if writeCountryDeleteError(w, err) {
 		return
 	}
 
@@ -234,6 +224,34 @@ func (h *CountryHandler) Delete(
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func writeCountryDeleteError(w http.ResponseWriter, err error) bool {
+	if errors.Is(err, pgx.ErrNoRows) {
+		http.Error(w, "Không tìm thấy quốc gia", http.StatusNotFound)
+		return true
+	}
+
+	if errors.Is(err, repositories.ErrCountryInUse) {
+		http.Error(
+			w,
+			"Không thể xóa quốc gia vì vẫn còn cơ quan ban hành hoặc dữ liệu nghiệp vụ khác đang liên kết.",
+			http.StatusConflict,
+		)
+		return true
+	}
+
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+		http.Error(
+			w,
+			"Không thể xóa quốc gia vì vẫn còn cơ quan ban hành hoặc dữ liệu nghiệp vụ khác đang liên kết.",
+			http.StatusConflict,
+		)
+		return true
+	}
+
+	return false
 }
 
 func isValidCountryCodeFormat(code string) bool {

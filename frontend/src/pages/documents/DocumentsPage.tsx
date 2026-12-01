@@ -656,7 +656,7 @@ export default function DocumentsPage() {
         {/* CÁC LOẠI VKHDHL LIÊN QUAN */}
         <fieldset
           style={{
-            border: "1px solid #d5dfeb",
+            border: "1px solid #c9d4c4",
             borderRadius: 8,
             padding: 12,
             margin: "12px 0",

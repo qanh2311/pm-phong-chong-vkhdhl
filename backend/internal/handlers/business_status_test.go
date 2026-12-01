@@ -166,6 +166,20 @@ func TestBusinessErrorResponses(t *testing.T) {
 			status:  http.StatusConflict,
 			message: "đang được tài liệu hoặc hàng hóa hoạt động sử dụng",
 		},
+		{
+			name:    "missing country on delete",
+			write:   writeCountryDeleteError,
+			err:     pgx.ErrNoRows,
+			status:  http.StatusNotFound,
+			message: "Không tìm thấy quốc gia",
+		},
+		{
+			name:    "linked records prevent country deletion",
+			write:   writeCountryDeleteError,
+			err:     repositories.ErrCountryInUse,
+			status:  http.StatusConflict,
+			message: "đang liên kết",
+		},
 	}
 
 	for _, tt := range tests {

@@ -26,6 +26,13 @@ SELECT (
         WHERE country_id = $1::bigint
           AND deleted_at IS NULL
     )
+    +
+    (
+        SELECT COUNT(*)
+        FROM issuing_authority
+        WHERE country_id = $1::bigint
+          AND deleted_at IS NULL
+    )
 )::bigint AS reference_count
 `
 
@@ -92,23 +99,46 @@ func (q *Queries) CreateCountry(ctx context.Context, arg CreateCountryParams) (C
 
 const getCountryByID = `-- name: GetCountryByID :one
 SELECT
-    id,
-    code,
-    name,
-    name_en,
-    is_active
-FROM country
-WHERE id = $1::bigint
-  AND deleted_at IS NULL
+    c.id,
+    c.code,
+    c.name,
+    c.name_en,
+    c.is_active,
+    (
+        (
+            SELECT COUNT(*)
+            FROM legal_document ld
+            WHERE ld.country_id = c.id
+              AND ld.deleted_at IS NULL
+        )
+        +
+        (
+            SELECT COUNT(*)
+            FROM designated_entity de
+            WHERE de.country_id = c.id
+              AND de.deleted_at IS NULL
+        )
+        +
+        (
+            SELECT COUNT(*)
+            FROM issuing_authority ia
+            WHERE ia.country_id = c.id
+              AND ia.deleted_at IS NULL
+        )
+    )::bigint AS reference_count
+FROM country c
+WHERE c.id = $1::bigint
+  AND c.deleted_at IS NULL
 LIMIT 1
 `
 
 type GetCountryByIDRow struct {
-	ID       int64       `json:"id"`
-	Code     string      `json:"code"`
-	Name     string      `json:"name"`
-	NameEn   pgtype.Text `json:"name_en"`
-	IsActive bool        `json:"is_active"`
+	ID             int64       `json:"id"`
+	Code           string      `json:"code"`
+	Name           string      `json:"name"`
+	NameEn         pgtype.Text `json:"name_en"`
+	IsActive       bool        `json:"is_active"`
+	ReferenceCount int64       `json:"reference_count"`
 }
 
 func (q *Queries) GetCountryByID(ctx context.Context, id int64) (GetCountryByIDRow, error) {
@@ -120,37 +150,75 @@ func (q *Queries) GetCountryByID(ctx context.Context, id int64) (GetCountryByIDR
 		&i.Name,
 		&i.NameEn,
 		&i.IsActive,
+		&i.ReferenceCount,
 	)
 	return i, err
 }
 
+const getCountryForUpdate = `-- name: GetCountryForUpdate :one
+SELECT id
+FROM country
+WHERE id = $1::bigint
+  AND deleted_at IS NULL
+FOR UPDATE
+`
+
+func (q *Queries) GetCountryForUpdate(ctx context.Context, id int64) (int64, error) {
+	row := q.db.QueryRow(ctx, getCountryForUpdate, id)
+	var id_2 int64
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const listCountries = `-- name: ListCountries :many
 SELECT
-    id,
-    code,
-    name,
-    name_en,
-    is_active
-FROM country
-WHERE deleted_at IS NULL
+    c.id,
+    c.code,
+    c.name,
+    c.name_en,
+    c.is_active,
+    (
+        (
+            SELECT COUNT(*)
+            FROM legal_document ld
+            WHERE ld.country_id = c.id
+              AND ld.deleted_at IS NULL
+        )
+        +
+        (
+            SELECT COUNT(*)
+            FROM designated_entity de
+            WHERE de.country_id = c.id
+              AND de.deleted_at IS NULL
+        )
+        +
+        (
+            SELECT COUNT(*)
+            FROM issuing_authority ia
+            WHERE ia.country_id = c.id
+              AND ia.deleted_at IS NULL
+        )
+    )::bigint AS reference_count
+FROM country c
+WHERE c.deleted_at IS NULL
   AND (
       $1::text = ''
-      OR code ILIKE '%' || $1::text || '%'
-      OR name ILIKE '%' || $1::text || '%'
-      OR COALESCE(name_en, '') ILIKE '%' || $1::text || '%'
+      OR c.code ILIKE '%' || $1::text || '%'
+      OR c.name ILIKE '%' || $1::text || '%'
+      OR COALESCE(c.name_en, '') ILIKE '%' || $1::text || '%'
   )
   AND (
       $2::text = 'all'
       OR (
           $2::text = 'active'
-          AND is_active = TRUE
+          AND c.is_active = TRUE
       )
       OR (
           $2::text = 'inactive'
-          AND is_active = FALSE
+          AND c.is_active = FALSE
       )
   )
-ORDER BY id DESC
+ORDER BY c.id DESC
 `
 
 type ListCountriesParams struct {
@@ -159,11 +227,12 @@ type ListCountriesParams struct {
 }
 
 type ListCountriesRow struct {
-	ID       int64       `json:"id"`
-	Code     string      `json:"code"`
-	Name     string      `json:"name"`
-	NameEn   pgtype.Text `json:"name_en"`
-	IsActive bool        `json:"is_active"`
+	ID             int64       `json:"id"`
+	Code           string      `json:"code"`
+	Name           string      `json:"name"`
+	NameEn         pgtype.Text `json:"name_en"`
+	IsActive       bool        `json:"is_active"`
+	ReferenceCount int64       `json:"reference_count"`
 }
 
 func (q *Queries) ListCountries(ctx context.Context, arg ListCountriesParams) ([]ListCountriesRow, error) {
@@ -181,6 +250,7 @@ func (q *Queries) ListCountries(ctx context.Context, arg ListCountriesParams) ([
 			&i.Name,
 			&i.NameEn,
 			&i.IsActive,
+			&i.ReferenceCount,
 		); err != nil {
 			return nil, err
 		}

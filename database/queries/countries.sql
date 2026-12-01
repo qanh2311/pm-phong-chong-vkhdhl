@@ -1,43 +1,95 @@
 -- name: ListCountries :many
 SELECT
-    id,
-    code,
-    name,
-    name_en,
-    is_active
-FROM country
-WHERE deleted_at IS NULL
+    c.id,
+    c.code,
+    c.name,
+    c.name_en,
+    c.is_active,
+    (
+        (
+            SELECT COUNT(*)
+            FROM legal_document ld
+            WHERE ld.country_id = c.id
+              AND ld.deleted_at IS NULL
+        )
+        +
+        (
+            SELECT COUNT(*)
+            FROM designated_entity de
+            WHERE de.country_id = c.id
+              AND de.deleted_at IS NULL
+        )
+        +
+        (
+            SELECT COUNT(*)
+            FROM issuing_authority ia
+            WHERE ia.country_id = c.id
+              AND ia.deleted_at IS NULL
+        )
+    )::bigint AS reference_count
+FROM country c
+WHERE c.deleted_at IS NULL
   AND (
       sqlc.arg(search)::text = ''
-      OR code ILIKE '%' || sqlc.arg(search)::text || '%'
-      OR name ILIKE '%' || sqlc.arg(search)::text || '%'
-      OR COALESCE(name_en, '') ILIKE '%' || sqlc.arg(search)::text || '%'
+      OR c.code ILIKE '%' || sqlc.arg(search)::text || '%'
+      OR c.name ILIKE '%' || sqlc.arg(search)::text || '%'
+      OR COALESCE(c.name_en, '') ILIKE '%' || sqlc.arg(search)::text || '%'
   )
   AND (
       sqlc.arg(status)::text = 'all'
       OR (
           sqlc.arg(status)::text = 'active'
-          AND is_active = TRUE
+          AND c.is_active = TRUE
       )
       OR (
           sqlc.arg(status)::text = 'inactive'
-          AND is_active = FALSE
+          AND c.is_active = FALSE
       )
   )
-ORDER BY id DESC;
+ORDER BY c.id DESC;
 
 
 -- name: GetCountryByID :one
 SELECT
-    id,
-    code,
-    name,
-    name_en,
-    is_active
+    c.id,
+    c.code,
+    c.name,
+    c.name_en,
+    c.is_active,
+    (
+        (
+            SELECT COUNT(*)
+            FROM legal_document ld
+            WHERE ld.country_id = c.id
+              AND ld.deleted_at IS NULL
+        )
+        +
+        (
+            SELECT COUNT(*)
+            FROM designated_entity de
+            WHERE de.country_id = c.id
+              AND de.deleted_at IS NULL
+        )
+        +
+        (
+            SELECT COUNT(*)
+            FROM issuing_authority ia
+            WHERE ia.country_id = c.id
+              AND ia.deleted_at IS NULL
+        )
+    )::bigint AS reference_count
+FROM country c
+WHERE c.id = sqlc.arg(id)::bigint
+  AND c.deleted_at IS NULL
+LIMIT 1;
+
+
+-- name: GetCountryForUpdate :one
+SELECT id
 FROM country
 WHERE id = sqlc.arg(id)::bigint
   AND deleted_at IS NULL
-LIMIT 1;
+FOR UPDATE;
 
 
 -- name: CreateCountry :one
@@ -100,6 +152,13 @@ SELECT (
     (
         SELECT COUNT(*)
         FROM designated_entity
+        WHERE country_id = sqlc.arg(id)::bigint
+          AND deleted_at IS NULL
+    )
+    +
+    (
+        SELECT COUNT(*)
+        FROM issuing_authority
         WHERE country_id = sqlc.arg(id)::bigint
           AND deleted_at IS NULL
     )

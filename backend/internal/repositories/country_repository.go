@@ -39,6 +39,7 @@ func toCountryResponse(
 	name string,
 	nameEn pgtype.Text,
 	isActive bool,
+	referenceCount int64,
 ) models.CountryResponse {
 	var englishName *string
 
@@ -48,11 +49,12 @@ func toCountryResponse(
 	}
 
 	return models.CountryResponse{
-		ID:       id,
-		Code:     code,
-		Name:     name,
-		NameEn:   englishName,
-		IsActive: isActive,
+		ID:             id,
+		Code:           code,
+		Name:           name,
+		NameEn:         englishName,
+		IsActive:       isActive,
+		ReferenceCount: referenceCount,
 	}
 }
 
@@ -83,6 +85,7 @@ func (repo *CountryRepository) List(
 			row.Name,
 			row.NameEn,
 			row.IsActive,
+			row.ReferenceCount,
 		))
 	}
 
@@ -106,6 +109,7 @@ func (repo *CountryRepository) GetByID(
 		row.Name,
 		row.NameEn,
 		row.IsActive,
+		row.ReferenceCount,
 	), nil
 }
 
@@ -137,6 +141,7 @@ func (repo *CountryRepository) Create(
 		row.Name,
 		row.NameEn,
 		row.IsActive,
+		0,
 	), nil
 }
 
@@ -164,24 +169,37 @@ func (repo *CountryRepository) Update(
 		return models.CountryResponse{}, err
 	}
 
+	referenceCount, err := repo.queries.CountCountryReferences(ctx, id)
+	if err != nil {
+		return models.CountryResponse{}, err
+	}
+
 	return toCountryResponse(
 		row.ID,
 		row.Code,
 		row.Name,
 		row.NameEn,
 		row.IsActive,
+		referenceCount,
 	), nil
 }
 
 func (repo *CountryRepository) Delete(ctx context.Context, id int64) error {
-	// 1. Kiểm tra quốc gia có tồn tại không.
-	_, err := repo.queries.GetCountryByID(ctx, id)
+	tx, err := repo.pool.Begin(ctx)
 	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	queries := repo.queries.WithTx(tx)
+
+	// 1. Khóa bản ghi quốc gia và kiểm tra tồn tại.
+	if _, err := queries.GetCountryForUpdate(ctx, id); err != nil {
 		return err
 	}
 
 	// 2. Kiểm tra quốc gia có đang được sử dụng không.
-	referenceCount, err := repo.queries.CountCountryReferences(ctx, id)
+	referenceCount, err := queries.CountCountryReferences(ctx, id)
 	if err != nil {
 		return err
 	}
@@ -195,7 +213,7 @@ func (repo *CountryRepository) Delete(ctx context.Context, id int64) error {
 	}
 
 	// 3. Chỉ xóa mềm khi không có dữ liệu tham chiếu.
-	rowsAffected, err := repo.queries.SoftDeleteCountry(ctx, id)
+	rowsAffected, err := queries.SoftDeleteCountry(ctx, id)
 	if err != nil {
 		return err
 	}
@@ -204,5 +222,5 @@ func (repo *CountryRepository) Delete(ctx context.Context, id int64) error {
 		return pgx.ErrNoRows
 	}
 
-	return nil
+	return tx.Commit(ctx)
 }

@@ -762,11 +762,7 @@ export default function DualUseGoodsPage() {
 
                           <button
                             type="button"
-                            className="table-action"
-                            style={{
-                              color: "#dc2626",
-                              borderColor: "#fecaca",
-                            }}
+                            className="delete-file-btn"
                             onClick={() => openDelete(item)}
                           >
                             Xóa

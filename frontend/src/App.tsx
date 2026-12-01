@@ -20,6 +20,8 @@ import DualUseGroupsPage from "./pages/dualUse/DualUseGroupsPage";
 import DualUseGoodsPage from "./pages/dualUse/DualUseGoodsPage";
 
 import CountriesPage from "./pages/CountriesPage";
+import LegalDocTypesPage from "./pages/legal/LegalDocTypesPage";
+import IssuingAuthoritiesPage from "./pages/legal/IssuingAuthoritiesPage";
 
 import LoginPage, { type LoginUser } from "./pages/LoginPage";
 
@@ -34,6 +36,8 @@ const pageRoutes: Record<string, string> = {
   "dual-use-groups": "/dual-use-groups",
   "dual-use-goods": "/dual-use-goods",
   countries: "/countries",
+  "legal-doc-types": "/legal-doc-types",
+  "issuing-authorities": "/issuing-authorities",
 };
 
 const pageTitles: Record<string, string> = {
@@ -45,6 +49,8 @@ const pageTitles: Record<string, string> = {
   "dual-use-groups": "Quản lý nhóm hàng hóa lưỡng dụng",
   "dual-use-goods": "Quản lý hàng hóa lưỡng dụng",
   countries: "Quản lý quốc gia",
+  "legal-doc-types": "Loại văn bản pháp lý",
+  "issuing-authorities": "Cơ quan ban hành",
 };
 
 function readStoredUser(): LoginUser | null {
@@ -210,6 +216,32 @@ function App() {
           <Route
             path="countries/:id/edit"
             element={<CountriesPage />}
+          />
+
+          {/* Legal document catalogs */}
+          <Route path="legal-doc-types" element={<LegalDocTypesPage />} />
+          <Route path="legal-doc-types/new" element={<LegalDocTypesPage />} />
+          <Route path="legal-doc-types/:id" element={<LegalDocTypesPage />} />
+          <Route
+            path="legal-doc-types/:id/edit"
+            element={<LegalDocTypesPage />}
+          />
+
+          <Route
+            path="issuing-authorities"
+            element={<IssuingAuthoritiesPage />}
+          />
+          <Route
+            path="issuing-authorities/new"
+            element={<IssuingAuthoritiesPage />}
+          />
+          <Route
+            path="issuing-authorities/:id"
+            element={<IssuingAuthoritiesPage />}
+          />
+          <Route
+            path="issuing-authorities/:id/edit"
+            element={<IssuingAuthoritiesPage />}
           />
 
           {/* 404 */}

@@ -232,6 +232,23 @@ const menuSections: MenuSection[] = [
     ],
   },
   {
+    id: "legal",
+    label: "Văn bản pháp luật",
+    icon: FileTextIcon,
+    items: [
+      {
+        id: "legal-doc-types",
+        label: "Loại văn bản pháp lý",
+        icon: TagIcon,
+      },
+      {
+        id: "issuing-authorities",
+        label: "Cơ quan ban hành",
+        icon: FileTextIcon,
+      },
+    ],
+  },
+  {
     id: "wmd",
     label: "Vũ khí hủy diệt hàng loạt",
     icon: ShieldAlertIcon,
