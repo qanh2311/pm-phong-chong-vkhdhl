@@ -575,7 +575,7 @@ func writeWMDTypeDeleteError(w http.ResponseWriter, err error) bool {
 		return true
 	}
 	if errors.Is(err, repositories.ErrWMDTypeHasReferences) {
-		http.Error(w, "Loại VKHDHL đang được tài liệu hoặc hàng hóa sử dụng, không thể xóa", http.StatusConflict)
+		http.Error(w, "Loại VKHDHL đang được tài liệu hoặc hàng hóa hoạt động sử dụng, không thể xóa", http.StatusConflict)
 		return true
 	}
 	return false

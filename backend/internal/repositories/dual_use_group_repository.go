@@ -115,7 +115,7 @@ func (r *DualUseGroupRepository) Delete(
 	if _, err := queries.GetDualUseGroupForUpdate(ctx, id); err != nil {
 		return 0, err
 	}
-	goods, err := queries.CountDualUseGoods(ctx, id)
+	goods, err := queries.CountActiveDualUseGoods(ctx, id)
 	if err != nil {
 		return 0, err
 	}

@@ -244,7 +244,7 @@ func main() {
 		),
 	)
 
-	// Xóa hồ sơ chưa có file đính kèm.
+	// Soft-delete hồ sơ, giữ nguyên các file đính kèm và liên kết.
 	mux.Handle(
 		"DELETE /api/documents/{id}",
 		authHandler.RequireAuth(

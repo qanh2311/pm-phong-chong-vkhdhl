@@ -281,7 +281,7 @@ func writeDualUseGroupDeleteError(w http.ResponseWriter, err error) bool {
 		return true
 	}
 	if errors.Is(err, repositories.ErrDualUseGroupHasGoods) {
-		http.Error(w, "Nhóm đang có hàng hóa liên kết, không thể xóa", http.StatusConflict)
+		http.Error(w, "Nhóm đang có hàng hóa hoạt động, không thể xóa", http.StatusConflict)
 		return true
 	}
 	return false

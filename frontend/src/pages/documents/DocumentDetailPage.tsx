@@ -107,8 +107,8 @@ export default function DocumentDetailPage({
 
   async function deleteFile(file: DocumentFile) {
     const confirmed = window.confirm(
-      `Xóa vĩnh viễn file "${file.original_name}"?\n` +
-        "Hành động này không thể hoàn tác.",
+      `Xóa file "${file.original_name}"?\n` +
+        "File sẽ được đánh dấu đã xóa và không còn xem hoặc tải xuống được.",
     );
 
     if (!confirmed) return;

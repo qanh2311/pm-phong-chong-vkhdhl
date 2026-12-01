@@ -1,4 +1,3 @@
-
 package repositories
 
 import (
@@ -288,6 +287,21 @@ func (repo *DocumentRepository) Create(
 	}
 	defer tx.Rollback(ctx)
 
+	var documentTypeID int64
+	err = tx.QueryRow(ctx, `
+		SELECT id
+		FROM document_types
+		WHERE id = $1
+		  AND deleted_at IS NULL
+		FOR SHARE
+	`, input.DocumentTypeID).Scan(&documentTypeID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return models.DocumentResponse{}, ErrDocumentTypeNotFound
+	}
+	if err != nil {
+		return models.DocumentResponse{}, err
+	}
+
 	// Kiểm tra trạng thái loại VKHDHL trước khi tạo.
 	if err := repo.validateWMDTypes(
 		ctx,
@@ -375,6 +389,21 @@ func (repo *DocumentRepository) Update(
 		FOR UPDATE
 	`, id).Scan(&currentID)
 
+	if err != nil {
+		return models.DocumentResponse{}, err
+	}
+
+	var documentTypeID int64
+	err = tx.QueryRow(ctx, `
+		SELECT id
+		FROM document_types
+		WHERE id = $1
+		  AND deleted_at IS NULL
+		FOR SHARE
+	`, input.DocumentTypeID).Scan(&documentTypeID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return models.DocumentResponse{}, ErrDocumentTypeNotFound
+	}
 	if err != nil {
 		return models.DocumentResponse{}, err
 	}
@@ -525,28 +554,17 @@ func (repo *DocumentRepository) Update(
 // DELETE - XÓA TÀI LIỆU
 // ==========================================
 
-// Giữ nguyên cơ chế xóa hiện tại.
-//
-// document_wmd_type có ON DELETE CASCADE nên
-// liên kết sẽ tự xóa khi tài liệu được xóa.
-//
-// PostgreSQL vẫn chặn xóa nếu còn file đính kèm
-// theo ràng buộc hiện tại của document_files.
 func (repo *DocumentRepository) Delete(
 	ctx context.Context,
 	id int64,
 ) error {
-	result, err := repo.pool.Exec(
-		ctx,
-		`DELETE FROM documents WHERE id = $1`,
-		id,
-	)
+	rows, err := repo.queries.SoftDeleteDocument(ctx, id)
 
 	if err != nil {
 		return err
 	}
 
-	if result.RowsAffected() == 0 {
+	if rows == 0 {
 		return pgx.ErrNoRows
 	}
 

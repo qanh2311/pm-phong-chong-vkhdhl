@@ -130,6 +130,10 @@ func (h *DocumentHandler) Create(
 		if writeDocumentWMDTypeError(w, err) {
 			return
 		}
+		if errors.Is(err, repositories.ErrDocumentTypeNotFound) {
+			http.Error(w, "Loại tài liệu không tồn tại hoặc đã bị xóa", http.StatusBadRequest)
+			return
+		}
 		var pgErr *pgconn.PgError
 
 		// FK không tồn tại, ví dụ document_type_id sai.
@@ -233,6 +237,10 @@ func (h *DocumentHandler) Update(
 	if writeDocumentWMDTypeError(w, err) {
 		return
 	}
+	if errors.Is(err, repositories.ErrDocumentTypeNotFound) {
+		http.Error(w, "Loại tài liệu không tồn tại hoặc đã bị xóa", http.StatusBadRequest)
+		return
+	}
 	// Không tìm thấy hồ sơ.
 	if errors.Is(err, pgx.ErrNoRows) {
 		http.Error(w, "Không tìm thấy tài liệu", http.StatusNotFound)
@@ -290,17 +298,6 @@ func (h *DocumentHandler) Delete(
 
 	if errors.Is(err, pgx.ErrNoRows) {
 		http.Error(w, "Không tìm thấy tài liệu", http.StatusNotFound)
-		return
-	}
-
-	// 3. Chặn xóa nếu còn file đính kèm.
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == "23503" {
-		http.Error(
-			w,
-			"Không thể xóa: Tài liệu vẫn còn file đính kèm",
-			http.StatusConflict,
-		)
 		return
 	}
 
@@ -374,7 +371,6 @@ func isRequestTooLarge(err error) bool {
 	var maxBytesError *http.MaxBytesError
 	return errors.As(err, &maxBytesError)
 }
-
 
 func writeDocumentWMDTypeError(
 	w http.ResponseWriter,

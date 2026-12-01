@@ -1021,7 +1021,10 @@ export default function DualUseGoodsPage() {
                     />
                     <span>
                       <strong>Loại VKHDHL #{id}</strong>
-                      <small>Không còn trong danh sách loại VKHDHL</small>
+                      <small>
+                        Loại đã bị xóa hoặc không còn trong danh sách; bỏ chọn
+                        trước khi lưu
+                      </small>
                     </span>
                   </label>
                 ))}

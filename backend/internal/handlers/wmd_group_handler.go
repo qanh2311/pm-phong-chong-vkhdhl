@@ -380,7 +380,7 @@ func writeWMDGroupDeleteError(w http.ResponseWriter, err error) bool {
 		return true
 	}
 	if errors.Is(err, repositories.ErrWMDGroupHasTypes) {
-		http.Error(w, "Nhóm đang có loại VKHDHL liên kết, không thể xóa", http.StatusConflict)
+		http.Error(w, "Nhóm đang có loại VKHDHL hoạt động, không thể xóa", http.StatusConflict)
 		return true
 	}
 	return false

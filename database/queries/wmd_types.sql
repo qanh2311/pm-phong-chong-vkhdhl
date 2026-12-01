@@ -58,12 +58,28 @@ FOR UPDATE;
 
 -- name: CountWMDTypeReferences :one
 SELECT (
-    (SELECT count(*) FROM document_wmd_type AS dwt WHERE dwt.wmd_type_id = $1) +
-    (SELECT count(*) FROM dual_use_good_wmd_type AS duw WHERE duw.wmd_type_id = $1)
+    (
+        SELECT count(*)
+        FROM document_wmd_type AS dwt
+        JOIN documents AS d ON d.id = dwt.document_id
+        WHERE dwt.wmd_type_id = $1
+          AND d.deleted_at IS NULL
+    ) +
+    (
+        SELECT count(*)
+        FROM dual_use_good_wmd_type AS duw
+        JOIN dual_use_good AS g ON g.id = duw.dual_use_good_id
+        WHERE duw.wmd_type_id = $1
+          AND g.is_active = TRUE
+          AND g.deleted_at IS NULL
+    )
 )::bigint;
 
 -- name: DeleteWMDType :execrows
-DELETE FROM wmd_type
+UPDATE wmd_type
+SET
+    deleted_at = NOW(),
+    updated_at = NOW()
 WHERE id = $1
   AND deleted_at IS NULL;
 

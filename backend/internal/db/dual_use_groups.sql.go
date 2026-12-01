@@ -26,19 +26,6 @@ func (q *Queries) CountActiveDualUseGoods(ctx context.Context, groupID int64) (i
 	return column_1, err
 }
 
-const countDualUseGoods = `-- name: CountDualUseGoods :one
-SELECT count(*)::bigint
-FROM dual_use_good
-WHERE group_id = $1
-`
-
-func (q *Queries) CountDualUseGoods(ctx context.Context, groupID int64) (int64, error) {
-	row := q.db.QueryRow(ctx, countDualUseGoods, groupID)
-	var column_1 int64
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const createDualUseGroup = `-- name: CreateDualUseGroup :one
 INSERT INTO dual_use_group (
     code, name, description, is_active
@@ -77,9 +64,12 @@ func (q *Queries) CreateDualUseGroup(ctx context.Context, arg CreateDualUseGroup
 
 const deleteDualUseGroup = `-- name: DeleteDualUseGroup :execrows
 
-DELETE FROM dual_use_group AS g
-WHERE g.id = $1
-  AND g.deleted_at IS NULL
+UPDATE dual_use_group
+SET
+    deleted_at = NOW(),
+    updated_at = NOW()
+WHERE id = $1
+  AND deleted_at IS NULL
 `
 
 // delete

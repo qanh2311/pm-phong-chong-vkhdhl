@@ -377,10 +377,9 @@ export default function DocumentsPage() {
   async function deleteExistingFile(file: ExistingDocumentFile) {
     if (saving || deletingFileId !== null) return;
 
-    // DELETE hiện tại là xóa vĩnh viễn: Hủy popup sẽ KHÔNG khôi phục file.
     const confirmed = window.confirm(
-      `Xóa vĩnh viễn file "${file.original_name}"?\n` +
-        "File sẽ bị xóa ngay, không cần nhấn Lưu thay đổi và không thể hoàn tác.",
+      `Xóa file "${file.original_name}"?\n` +
+        "File sẽ được đánh dấu đã xóa và không còn xem hoặc tải xuống được.",
     );
     if (!confirmed) return;
 
@@ -565,7 +564,8 @@ export default function DocumentsPage() {
   async function deleteDocument(item: Document) {
     // 1. Yêu cầu người dùng xác nhận.
     const confirmed = window.confirm(
-      `Bạn có chắc muốn xóa tài liệu "${item.title}"?`,
+      `Bạn có chắc muốn xóa tài liệu "${item.title}"?\n` +
+        "Các file đính kèm và liên kết sẽ được giữ lại.",
     );
 
     if (!confirmed) return;
@@ -581,7 +581,7 @@ export default function DocumentsPage() {
         method: "DELETE",
       });
 
-      // 4. Nếu còn file đính kèm, Backend trả về lỗi.
+      // 4. Backend giữ nguyên các file đính kèm khi soft-delete tài liệu.
       if (!response.ok) {
         const message =
           response.headers.get("content-type")?.split(";")[0].trim() ===

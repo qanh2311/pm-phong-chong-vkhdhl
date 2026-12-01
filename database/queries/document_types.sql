@@ -28,3 +28,24 @@ RETURNING
     description,
     created_at;
 
+-- name: GetDocumentTypeForUpdate :one
+SELECT id
+FROM document_types
+WHERE id = sqlc.arg(id)
+  AND deleted_at IS NULL
+FOR UPDATE;
+
+-- name: CountActiveDocumentsByType :one
+SELECT count(*)::bigint
+FROM documents
+WHERE document_type_id = sqlc.arg(id)
+  AND deleted_at IS NULL;
+
+-- name: SoftDeleteDocumentType :execrows
+UPDATE document_types
+SET
+    deleted_at = NOW(),
+    updated_at = NOW()
+WHERE id = sqlc.arg(id)
+  AND deleted_at IS NULL;
+

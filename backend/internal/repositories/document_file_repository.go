@@ -27,7 +27,12 @@ func (repo *DocumentFileRepository) DocumentExists(
 	var exists bool
 
 	err := repo.pool.QueryRow(ctx,
-		`SELECT EXISTS(SELECT 1 FROM documents WHERE id = $1)`,
+		`SELECT EXISTS(
+			SELECT 1
+			FROM documents
+			WHERE id = $1
+			  AND deleted_at IS NULL
+		)`,
 		documentID,
 	).Scan(&exists)
 
@@ -40,11 +45,15 @@ func (repo *DocumentFileRepository) List(
 	documentID int64,
 ) ([]models.DocumentFileResponse, error) {
 	rows, err := repo.pool.Query(ctx, `
-		SELECT id, document_id, original_name,
-		       mime_type, size_bytes, status, created_at
-		FROM document_files
-		WHERE document_id = $1 AND status = 'active'
-		ORDER BY id DESC
+		SELECT f.id, f.document_id, f.original_name,
+		       f.mime_type, f.size_bytes, f.status, f.created_at
+		FROM document_files AS f
+		JOIN documents AS d
+		  ON d.id = f.document_id
+		 AND d.deleted_at IS NULL
+		WHERE f.document_id = $1
+		  AND f.status = 'active'
+		ORDER BY f.id DESC
 	`, documentID)
 
 	if err != nil {
@@ -82,7 +91,25 @@ func (repo *DocumentFileRepository) Create(
 ) (models.DocumentFileResponse, error) {
 	var f models.DocumentFileResponse
 
-	err := repo.pool.QueryRow(ctx, `
+	tx, err := repo.pool.Begin(ctx)
+	if err != nil {
+		return f, err
+	}
+	defer tx.Rollback(ctx)
+
+	var activeDocumentID int64
+	err = tx.QueryRow(ctx, `
+		SELECT id
+		FROM documents
+		WHERE id = $1
+		  AND deleted_at IS NULL
+		FOR SHARE
+	`, documentID).Scan(&activeDocumentID)
+	if err != nil {
+		return f, err
+	}
+
+	err = tx.QueryRow(ctx, `
 		INSERT INTO document_files (
 			document_id, original_name, storage_path,
 			mime_type, size_bytes
@@ -94,8 +121,14 @@ func (repo *DocumentFileRepository) Create(
 		&f.ID, &f.DocumentID, &f.OriginalName,
 		&f.MimeType, &f.SizeBytes, &f.Status, &f.CreatedAt,
 	)
+	if err != nil {
+		return f, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return f, err
+	}
 
-	return f, err
+	return f, nil
 }
 
 // GET: Lấy thông tin file để xem hoặc tải xuống.
@@ -106,11 +139,15 @@ func (repo *DocumentFileRepository) Get(
 	var f models.StoredDocumentFile
 
 	err := repo.pool.QueryRow(ctx, `
-		SELECT id, document_id, original_name,
-		       storage_path, mime_type, size_bytes,
-		       status, created_at
-		FROM document_files
-		WHERE id = $1 AND status = 'active'
+		SELECT f.id, f.document_id, f.original_name,
+		       f.storage_path, f.mime_type, f.size_bytes,
+		       f.status, f.created_at
+		FROM document_files AS f
+		JOIN documents AS d
+		  ON d.id = f.document_id
+		 AND d.deleted_at IS NULL
+		WHERE f.id = $1
+		  AND f.status = 'active'
 	`, fileID).Scan(
 		&f.ID, &f.DocumentID, &f.OriginalName,
 		&f.StoragePath, &f.MimeType, &f.SizeBytes,
@@ -126,7 +163,10 @@ func (repo *DocumentFileRepository) Delete(
 ) error {
 	result, err := repo.pool.Exec(
 		ctx,
-		`DELETE FROM document_files WHERE id = $1`,
+		`UPDATE document_files
+		 SET status = 'deleted'
+		 WHERE id = $1
+		   AND status = 'active'`,
 		fileID,
 	)
 	if err != nil {

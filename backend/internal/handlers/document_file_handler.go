@@ -281,6 +281,10 @@ func (h *DocumentFileHandler) Upload(
 	)
 	if err != nil {
 		_ = os.Remove(destination)
+		if errors.Is(err, pgx.ErrNoRows) {
+			http.Error(w, "Tài liệu không tồn tại", http.StatusNotFound)
+			return
+		}
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) {
 			switch pgErr.Code {
@@ -392,38 +396,12 @@ func (h *DocumentFileHandler) Delete(
 		return
 	}
 
-	// 1. Lấy thông tin file từ PostgreSQL.
-	stored, err := h.repo.Get(r.Context(), id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		http.Error(w, "Không tìm thấy file", http.StatusNotFound)
-		return
-	}
-	if err != nil {
-		log.Printf("Get file for deletion: %v", err)
-		http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
-		return
-	}
-
-	// 2. Kiểm tra tên file lưu trữ, chặn đường dẫn bất hợp lệ.
-	name := stored.StoragePath
-	if name == "" || name == "." || name == ".." ||
-		strings.ContainsAny(name, "/\\") {
-		http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
-		return
-	}
-
-	filePath := filepath.Join(h.storageDir, name)
-
-	// 3. Xóa file vật lý.
-	err = os.Remove(filePath)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		log.Printf("Delete physical file: %v", err)
-		http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
-		return
-	}
-
-	// 4. Xóa bản ghi database.
+	// Chỉ đánh dấu metadata là đã xóa; giữ nguyên file vật lý để lưu trữ lịch sử.
 	if err := h.repo.Delete(r.Context(), id); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			http.Error(w, "Không tìm thấy file", http.StatusNotFound)
+			return
+		}
 		log.Printf("Delete file metadata: %v", err)
 		http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
 		return

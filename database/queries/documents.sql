@@ -14,6 +14,14 @@ AND (
 )
 ORDER BY id DESC;
 
+-- name: SoftDeleteDocument :execrows
+UPDATE documents
+SET
+    deleted_at = NOW(),
+    updated_at = NOW()
+WHERE id = sqlc.arg(id)
+  AND deleted_at IS NULL;
+
 -- name: CreateDocument :one
 INSERT INTO documents (
     document_type_id,

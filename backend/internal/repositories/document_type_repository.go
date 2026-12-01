@@ -2,6 +2,7 @@ package repositories
 
 import (
 	"context"
+	"errors"
 
 	"example.com/pm-phong-chong-vkhdhl/backend/internal/db"
 	"example.com/pm-phong-chong-vkhdhl/backend/internal/models"
@@ -137,18 +138,37 @@ func (repo *DocumentTypeRepository) Delete(
 	ctx context.Context,
 	id int64,
 ) error {
-	result, err := repo.pool.Exec(ctx,
-		`DELETE FROM document_types WHERE id = $1`,
-		id,
-	)
-
+	tx, err := repo.pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
+	defer tx.Rollback(ctx)
 
-	// Không có bản ghi nào được xóa.
-	if result.RowsAffected() == 0 {
+	queries := repo.queries.WithTx(tx)
+	if _, err := queries.GetDocumentTypeForUpdate(ctx, id); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return pgx.ErrNoRows
+		}
+		return err
+	}
+
+	documents, err := queries.CountActiveDocumentsByType(ctx, id)
+	if err != nil {
+		return err
+	}
+	if documents > 0 {
+		return ErrDocumentTypeHasActiveDocuments
+	}
+
+	rows, err := queries.SoftDeleteDocumentType(ctx, id)
+	if err != nil {
+		return err
+	}
+	if rows == 0 {
 		return pgx.ErrNoRows
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return err
 	}
 
 	return nil

@@ -13,11 +13,6 @@ SELECT * FROM dual_use_group
 WHERE id = $1 AND deleted_at IS NULL
 FOR UPDATE;
 
--- name: CountDualUseGoods :one
-SELECT count(*)::bigint
-FROM dual_use_good
-WHERE group_id = $1;
-
 -- name: CountActiveDualUseGoods :one
 SELECT count(*)::bigint
 FROM dual_use_good
@@ -48,6 +43,9 @@ RETURNING *;
 -- delete
 
 -- name: DeleteDualUseGroup :execrows
-DELETE FROM dual_use_group AS g
-WHERE g.id = $1
-  AND g.deleted_at IS NULL;
+UPDATE dual_use_group
+SET
+    deleted_at = NOW(),
+    updated_at = NOW()
+WHERE id = $1
+  AND deleted_at IS NULL;

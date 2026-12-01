@@ -20,6 +20,20 @@ func TestBusinessErrorResponses(t *testing.T) {
 		message string
 	}{
 		{
+			name:    "missing document type on delete",
+			write:   writeDocumentTypeDeleteError,
+			err:     pgx.ErrNoRows,
+			status:  http.StatusNotFound,
+			message: "Không tìm thấy loại tài liệu",
+		},
+		{
+			name:    "active documents prevent document type deletion",
+			write:   writeDocumentTypeDeleteError,
+			err:     repositories.ErrDocumentTypeHasActiveDocuments,
+			status:  http.StatusConflict,
+			message: "Loại tài liệu đang được sử dụng",
+		},
+		{
 			name:    "missing dual-use group",
 			write:   writeDualUseGoodCreateGroupError,
 			err:     repositories.ErrDualUseGroupNotFound,
@@ -150,7 +164,7 @@ func TestBusinessErrorResponses(t *testing.T) {
 			write:   writeWMDTypeDeleteError,
 			err:     repositories.ErrWMDTypeHasReferences,
 			status:  http.StatusConflict,
-			message: "đang được tài liệu hoặc hàng hóa sử dụng",
+			message: "đang được tài liệu hoặc hàng hóa hoạt động sử dụng",
 		},
 	}
 

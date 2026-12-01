@@ -220,19 +220,7 @@ func (h *DocumentTypeHandler) Delete(
 	// 2. Yêu cầu Repository xóa.
 	err = h.repo.Delete(r.Context(), id)
 
-	if errors.Is(err, pgx.ErrNoRows) {
-		http.Error(w, "Không tìm thấy loại tài liệu", http.StatusNotFound)
-		return
-	}
-
-	// 3. Kiểm tra khóa ngoại.
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == "23503" {
-		http.Error(
-			w,
-			"Không thể xóa: Loại tài liệu đang được sử dụng",
-			http.StatusConflict,
-		)
+	if writeDocumentTypeDeleteError(w, err) {
 		return
 	}
 
@@ -244,4 +232,22 @@ func (h *DocumentTypeHandler) Delete(
 
 	// 4. Xóa thành công.
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func writeDocumentTypeDeleteError(w http.ResponseWriter, err error) bool {
+	if errors.Is(err, pgx.ErrNoRows) {
+		http.Error(w, "Không tìm thấy loại tài liệu", http.StatusNotFound)
+		return true
+	}
+	if errors.Is(err, repositories.ErrDocumentTypeHasActiveDocuments) {
+		http.Error(w, "Không thể xóa: Loại tài liệu đang được sử dụng", http.StatusConflict)
+		return true
+	}
+
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+		http.Error(w, "Không thể xóa loại tài liệu đang được sử dụng", http.StatusConflict)
+		return true
+	}
+	return false
 }

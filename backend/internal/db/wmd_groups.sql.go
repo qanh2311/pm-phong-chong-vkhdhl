@@ -26,19 +26,6 @@ func (q *Queries) CountActiveWMDTypes(ctx context.Context, groupID int64) (int64
 	return column_1, err
 }
 
-const countWMDTypes = `-- name: CountWMDTypes :one
-SELECT count(*)::bigint
-FROM wmd_type
-WHERE group_id = $1
-`
-
-func (q *Queries) CountWMDTypes(ctx context.Context, groupID int64) (int64, error) {
-	row := q.db.QueryRow(ctx, countWMDTypes, groupID)
-	var column_1 int64
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const createWMDGroup = `-- name: CreateWMDGroup :one
 
 INSERT INTO wmd_group (
@@ -102,7 +89,10 @@ func (q *Queries) CreateWMDGroup(ctx context.Context, arg CreateWMDGroupParams) 
 }
 
 const deleteWMDGroup = `-- name: DeleteWMDGroup :execrows
-DELETE FROM wmd_group
+UPDATE wmd_group
+SET
+    deleted_at = NOW(),
+    updated_at = NOW()
 WHERE id = $1
   AND deleted_at IS NULL
 `

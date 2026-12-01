@@ -356,12 +356,6 @@ func replaceDualUseGoodWMDTypes(
 
 	// 2. Kiểm tra trạng thái các liên kết mới
 	for _, id := range ids {
-
-		// Liên kết đã tồn tại được phép giữ
-		if _, alreadyLinked := existing[id]; alreadyLinked {
-			continue
-		}
-
 		var active bool
 
 		err := tx.QueryRow(ctx, `
@@ -379,6 +373,11 @@ func replaceDualUseGoodWMDTypes(
 
 		if err != nil {
 			return err
+		}
+
+		// Existing links may be kept even if the type is inactive, but not deleted.
+		if _, alreadyLinked := existing[id]; alreadyLinked {
+			continue
 		}
 
 		// Loại VKHDHL ngừng sử dụng
@@ -458,17 +457,7 @@ func (r *DualUseGoodRepository) Delete(
 		return 0, err
 	}
 
-	// 2. Kiểm tra liên kết khóa ngoại
-	links, err := queries.CountDualUseGoodWMDTypes(ctx, id)
-	if err != nil {
-		return 0, err
-	}
-
-	if links > 0 {
-		return 0, ErrDualUseGoodHasWMDTypes
-	}
-
-	// 3. Xóa hàng hóa
+	// 2. Soft-delete hàng hóa; giữ nguyên các liên kết VKHDHL.
 	rows, err := queries.DeleteDualUseGood(ctx, id)
 	if err != nil {
 		return 0, err
@@ -478,7 +467,7 @@ func (r *DualUseGoodRepository) Delete(
 		return 0, pgx.ErrNoRows
 	}
 
-	// 4. Commit transaction
+	// 3. Commit transaction
 	if err := tx.Commit(ctx); err != nil {
 		return 0, err
 	}

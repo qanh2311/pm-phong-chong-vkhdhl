@@ -118,7 +118,7 @@ func (repo *WMDGroupRepository) Delete(
 		return 0, err
 	}
 
-	typeCount, err := queries.CountWMDTypes(ctx, id)
+	typeCount, err := queries.CountActiveWMDTypes(ctx, id)
 	if err != nil {
 		return 0, err
 	}

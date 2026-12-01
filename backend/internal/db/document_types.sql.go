@@ -11,6 +11,20 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countActiveDocumentsByType = `-- name: CountActiveDocumentsByType :one
+SELECT count(*)::bigint
+FROM documents
+WHERE document_type_id = $1
+  AND deleted_at IS NULL
+`
+
+func (q *Queries) CountActiveDocumentsByType(ctx context.Context, id int64) (int64, error) {
+	row := q.db.QueryRow(ctx, countActiveDocumentsByType, id)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createDocumentType = `-- name: CreateDocumentType :one
 INSERT INTO document_types (name, description)
 VALUES ($1, $2)
@@ -39,6 +53,21 @@ func (q *Queries) CreateDocumentType(ctx context.Context, arg CreateDocumentType
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const getDocumentTypeForUpdate = `-- name: GetDocumentTypeForUpdate :one
+SELECT id
+FROM document_types
+WHERE id = $1
+  AND deleted_at IS NULL
+FOR UPDATE
+`
+
+func (q *Queries) GetDocumentTypeForUpdate(ctx context.Context, id int64) (int64, error) {
+	row := q.db.QueryRow(ctx, getDocumentTypeForUpdate, id)
+	var id_2 int64
+	err := row.Scan(&id_2)
+	return id_2, err
 }
 
 const listDocumentTypes = `-- name: ListDocumentTypes :many
@@ -83,6 +112,23 @@ func (q *Queries) ListDocumentTypes(ctx context.Context, search string) ([]ListD
 		return nil, err
 	}
 	return items, nil
+}
+
+const softDeleteDocumentType = `-- name: SoftDeleteDocumentType :execrows
+UPDATE document_types
+SET
+    deleted_at = NOW(),
+    updated_at = NOW()
+WHERE id = $1
+  AND deleted_at IS NULL
+`
+
+func (q *Queries) SoftDeleteDocumentType(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, softDeleteDocumentType, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateDocumentType = `-- name: UpdateDocumentType :one

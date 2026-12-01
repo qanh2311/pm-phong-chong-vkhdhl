@@ -102,3 +102,20 @@ func (q *Queries) ListDocuments(ctx context.Context, arg ListDocumentsParams) ([
 	}
 	return items, nil
 }
+
+const softDeleteDocument = `-- name: SoftDeleteDocument :execrows
+UPDATE documents
+SET
+    deleted_at = NOW(),
+    updated_at = NOW()
+WHERE id = $1
+  AND deleted_at IS NULL
+`
+
+func (q *Queries) SoftDeleteDocument(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, softDeleteDocument, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}

@@ -44,11 +44,6 @@ WHERE id = $1
   AND deleted_at IS NULL
 FOR UPDATE;
 
--- name: CountDualUseGoodWMDTypes :one
-SELECT count(*)::bigint
-FROM dual_use_good_wmd_type
-WHERE dual_use_good_id = $1;
-
 -- name: UpdateDualUseGood :one
 UPDATE dual_use_good
 SET
@@ -68,6 +63,9 @@ RETURNING *;
 
 
 -- name: DeleteDualUseGood :execrows
-DELETE FROM dual_use_good AS g
-WHERE g.id = $1
-  AND g.deleted_at IS NULL;
+UPDATE dual_use_good
+SET
+    deleted_at = NOW(),
+    updated_at = NOW()
+WHERE id = $1
+  AND deleted_at IS NULL;

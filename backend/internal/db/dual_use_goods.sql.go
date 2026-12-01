@@ -11,19 +11,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const countDualUseGoodWMDTypes = `-- name: CountDualUseGoodWMDTypes :one
-SELECT count(*)::bigint
-FROM dual_use_good_wmd_type
-WHERE dual_use_good_id = $1
-`
-
-func (q *Queries) CountDualUseGoodWMDTypes(ctx context.Context, dualUseGoodID int64) (int64, error) {
-	row := q.db.QueryRow(ctx, countDualUseGoodWMDTypes, dualUseGoodID)
-	var column_1 int64
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const createDualUseGood = `-- name: CreateDualUseGood :one
 INSERT INTO dual_use_good (
     group_id,
@@ -85,9 +72,12 @@ func (q *Queries) CreateDualUseGood(ctx context.Context, arg CreateDualUseGoodPa
 }
 
 const deleteDualUseGood = `-- name: DeleteDualUseGood :execrows
-DELETE FROM dual_use_good AS g
-WHERE g.id = $1
-  AND g.deleted_at IS NULL
+UPDATE dual_use_good
+SET
+    deleted_at = NOW(),
+    updated_at = NOW()
+WHERE id = $1
+  AND deleted_at IS NULL
 `
 
 func (q *Queries) DeleteDualUseGood(ctx context.Context, id int64) (int64, error) {
