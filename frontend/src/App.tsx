@@ -206,6 +206,11 @@ function App() {
 
           {/* Countries */}
           <Route path="countries" element={<CountriesPage />} />
+          <Route path="countries/new" element={<CountriesPage />} />
+          <Route
+            path="countries/:id/edit"
+            element={<CountriesPage />}
+          />
 
           {/* 404 */}
           <Route

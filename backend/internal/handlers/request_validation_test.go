@@ -103,6 +103,21 @@ func TestCreateHandlersRejectInvalidInput(t *testing.T) {
 			handler: (&DualUseGroupHandler{}).Create,
 			body:    `{"code":"bad-code","name":"Valid name","is_active":true}`,
 		},
+		{
+			name:    "country invalid code",
+			handler: (&CountryHandler{}).Create,
+			body:    `{"code":"VNM","name":"Việt Nam","name_en":"Viet Nam","is_active":true}`,
+		},
+		{
+			name:    "country blank name",
+			handler: (&CountryHandler{}).Create,
+			body:    `{"code":"VN","name":"   ","name_en":"Viet Nam","is_active":true}`,
+		},
+		{
+			name:    "country name exceeds database limit",
+			handler: (&CountryHandler{}).Create,
+			body:    `{"code":"VN","name":"` + strings.Repeat("x", 256) + `","is_active":true}`,
+		},
 	}
 
 	for _, tt := range tests {

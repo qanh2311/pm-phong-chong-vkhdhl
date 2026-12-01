@@ -265,7 +265,7 @@ func validateCountryInput(
 	if !isValidCountryCodeFormat(input.Code) {
 		http.Error(
 			w,
-			"Mã quốc gia phải gồm đúng 3 chữ cái tiếng Anh (A-Z)",
+			"Mã quốc gia phải gồm đúng 2 chữ cái tiếng Anh (A-Z)",
 			http.StatusBadRequest,
 		)
 		return false

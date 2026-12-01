@@ -12,23 +12,26 @@ import (
 )
 
 const countCountryReferences = `-- name: CountCountryReferences :one
-SELECT
+SELECT (
     (
         SELECT COUNT(*)
         FROM legal_document
         WHERE country_id = $1::bigint
+          AND deleted_at IS NULL
     )
     +
     (
         SELECT COUNT(*)
         FROM designated_entity
         WHERE country_id = $1::bigint
-    ) AS reference_count
+          AND deleted_at IS NULL
+    )
+)::bigint AS reference_count
 `
 
-func (q *Queries) CountCountryReferences(ctx context.Context, id int64) (int32, error) {
+func (q *Queries) CountCountryReferences(ctx context.Context, id int64) (int64, error) {
 	row := q.db.QueryRow(ctx, countCountryReferences, id)
-	var reference_count int32
+	var reference_count int64
 	err := row.Scan(&reference_count)
 	return reference_count, err
 }

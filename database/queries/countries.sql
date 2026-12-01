@@ -89,15 +89,18 @@ WHERE id = sqlc.arg(id)::bigint
 
 
 -- name: CountCountryReferences :one
-SELECT
+SELECT (
     (
         SELECT COUNT(*)
         FROM legal_document
         WHERE country_id = sqlc.arg(id)::bigint
+          AND deleted_at IS NULL
     )
     +
     (
         SELECT COUNT(*)
         FROM designated_entity
         WHERE country_id = sqlc.arg(id)::bigint
-    ) AS reference_count;
+          AND deleted_at IS NULL
+    )
+)::bigint AS reference_count;
