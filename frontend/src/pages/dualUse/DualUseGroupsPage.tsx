@@ -3,6 +3,8 @@ import type { FormEvent } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { apiErrorMessage } from "../../apiError";
 import { apiFetch } from "../../apiFetch";
+import { isPaginatedResult } from "../../apiPagination";
+import PaginationControls from "../../components/common/PaginationControls";
 
 // =====================================
 // 1. KIỂU DỮ LIỆU
@@ -42,6 +44,10 @@ export default function DualUseGroupsPage() {
   const [items, setItems] = useState<DualUseGroup[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [totalRecords, setTotalRecords] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -97,7 +103,13 @@ const [deleteError, setDeleteError] = useState("");
       setError("");
 
       try {
-        const response = await apiFetch("/api/dual-use-groups", {
+        const params = new URLSearchParams({
+          search: search.trim(),
+          status,
+          page: String(page),
+          page_size: String(pageSize),
+        });
+        const response = await apiFetch(`/api/dual-use-groups?${params}`, {
           signal: controller.signal,
         });
 
@@ -112,12 +124,20 @@ const [deleteError, setDeleteError] = useState("");
 
         const data: unknown = await response.json();
 
-        if (data !== null && !Array.isArray(data)) {
-          throw new Error("Dữ liệu API không hợp lệ");
+        if (!isPaginatedResult(data, (item): item is DualUseGroup =>
+          typeof item === "object" && item !== null &&
+          "id" in item && typeof item.id === "number" &&
+          "code" in item && typeof item.code === "string" &&
+          "name" in item && typeof item.name === "string" &&
+          "is_active" in item && typeof item.is_active === "boolean"
+        )) {
+          throw new Error("Dữ liệu danh sách nhóm hàng hóa không hợp lệ");
         }
 
         if (!controller.signal.aborted) {
-          setItems((data ?? []) as DualUseGroup[]);
+          setItems(data.data);
+          setTotalRecords(data.pagination.total_records);
+          setTotalPages(data.pagination.total_pages);
         }
       } catch (err) {
         if (!controller.signal.aborted) {
@@ -133,7 +153,7 @@ const [deleteError, setDeleteError] = useState("");
     void load();
 
     return () => controller.abort();
-  }, [refreshKey]);
+  }, [refreshKey, search, status, page, pageSize]);
 
   useEffect(() => {
     if (isCreateRoute) {
@@ -157,20 +177,7 @@ const [deleteError, setDeleteError] = useState("");
   // 4. TÌM KIẾM VÀ LỌC
   // =====================================
 
-  const keyword = search.trim().toLowerCase();
-
-  const filtered = items
-    .filter((item) => {
-      const matchSearch = [item.code, item.name, item.description ?? ""].some(
-        (value) => value.toLowerCase().includes(keyword),
-      );
-
-      const matchStatus =
-        status === "all" || item.is_active === (status === "active");
-
-      return matchSearch && matchStatus;
-    })
-    .sort((a, b) => a.id - b.id);
+  const filtered = items;
 
   // =====================================
   // 5. MỞ FORM THÊM / SỬA
@@ -313,13 +320,19 @@ async function deleteGroup() {
             type="search"
             placeholder="Mã, tên hoặc mô tả..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
           />
         </label>
 
         <label className="filter-field">
           Trạng thái
-          <select value={status} onChange={(e) => setStatus(e.target.value)}>
+          <select value={status} onChange={(e) => {
+            setStatus(e.target.value);
+            setPage(1);
+          }}>
             <option value="all">Tất cả</option>
             <option value="active">Đang sử dụng</option>
             <option value="inactive">Ngừng sử dụng</option>
@@ -361,7 +374,7 @@ async function deleteGroup() {
         !error && (
           <>
             <p className="record-count">
-              Hiển thị <strong>{filtered.length}</strong> / {items.length} nhóm
+              Hiển thị <strong>{filtered.length}</strong> / {totalRecords} nhóm
             </p>
 
             <div className="table-scroll">
@@ -380,7 +393,7 @@ async function deleteGroup() {
                 <tbody>
                   {filtered.map((item, index) => (
                     <tr key={item.id}>
-                      <td>{index + 1}</td>
+                      <td>{(page - 1) * pageSize + index + 1}</td>
                       <td>{item.code}</td>
                       <td>{item.name}</td>
                       <td>{item.description || "—"}</td>
@@ -431,6 +444,18 @@ async function deleteGroup() {
             {filtered.length === 0 && (
               <p className="empty-message">Không có nhóm hàng hóa phù hợp.</p>
             )}
+            <PaginationControls
+              page={page}
+              pageSize={pageSize}
+              totalRecords={totalRecords}
+              totalPages={totalPages}
+              loading={loading}
+              onPageChange={setPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setPage(1);
+              }}
+            />
           </>
         )
       )}

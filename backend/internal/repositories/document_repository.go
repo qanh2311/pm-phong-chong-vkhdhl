@@ -180,12 +180,16 @@ func (repo *DocumentRepository) List(
 	ctx context.Context,
 	search string,
 	documentTypeID int64,
+	pageSize int32,
+	offset int32,
 ) ([]models.DocumentResponse, error) {
 	rows, err := repo.queries.ListDocuments(
 		ctx,
 		db.ListDocumentsParams{
 			Search:         search,
 			DocumentTypeID: documentTypeID,
+			PageSize:       pageSize,
+			RowOffset:      offset,
 		},
 	)
 
@@ -261,6 +265,12 @@ func (repo *DocumentRepository) List(
 	}
 
 	return result, nil
+}
+
+func (repo *DocumentRepository) Count(ctx context.Context, search string, documentTypeID int64) (int64, error) {
+	return repo.queries.CountDocuments(ctx, db.CountDocumentsParams{
+		Search: search, DocumentTypeID: documentTypeID,
+	})
 }
 
 // ==========================================

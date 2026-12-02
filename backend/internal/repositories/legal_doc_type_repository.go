@@ -59,8 +59,13 @@ func toLegalDocTypeResponse(
 func (repo *LegalDocTypeRepository) List(
 	ctx context.Context,
 	search string,
+	status string,
+	pageSize int32,
+	offset int32,
 ) ([]models.LegalDocTypeResponse, error) {
-	rows, err := repo.queries.ListLegalDocTypes(ctx, search)
+	rows, err := repo.queries.ListLegalDocTypes(ctx, db.ListLegalDocTypesParams{
+		Search: search, Status: status, PageSize: pageSize, RowOffset: offset,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -78,6 +83,12 @@ func (repo *LegalDocTypeRepository) List(
 	}
 
 	return result, nil
+}
+
+func (repo *LegalDocTypeRepository) Count(ctx context.Context, search, status string) (int64, error) {
+	return repo.queries.CountLegalDocTypes(ctx, db.CountLegalDocTypesParams{
+		Search: search, Status: status,
+	})
 }
 
 // GET: Lấy chi tiết loại văn bản theo ID.

@@ -50,9 +50,31 @@ func (h *WMDTypeHandler) List(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-
-	// 1. Lấy dữ liệu từ Repository.
-	types, err := h.repo.List(r.Context())
+	search := strings.TrimSpace(searchQuery(r))
+	if utf8.RuneCountInString(search) > 255 {
+		http.Error(w, "Từ khóa tìm kiếm không được vượt quá 255 ký tự", http.StatusBadRequest)
+		return
+	}
+	groupID, ok := parseOptionalID(r.URL.Query().Get("group_id"))
+	if !ok {
+		http.Error(w, "Nhóm VKHDHL không hợp lệ", http.StatusBadRequest)
+		return
+	}
+	status := r.URL.Query().Get("status")
+	if status == "" {
+		status = "all"
+	}
+	if status != "all" && status != "active" && status != "inactive" {
+		http.Error(w, "Trạng thái lọc không hợp lệ", http.StatusBadRequest)
+		return
+	}
+	pagination, err := parsePagination(r)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	limit, offset := pagination.sqlLimitOffset()
+	types, err := h.repo.List(r.Context(), search, groupID, status, limit, offset)
 
 	// 2. Xử lý lỗi database.
 	if err != nil {
@@ -66,10 +88,16 @@ func (h *WMDTypeHandler) List(
 		return
 	}
 
-	// 3. Trả JSON.
-	w.Header().Set("Content-Type", "application/json")
-
-	if err := json.NewEncoder(w).Encode(types); err != nil {
+	total := int64(0)
+	if !pagination.reference {
+		total, err = h.repo.Count(r.Context(), search, groupID, status)
+		if err != nil {
+			log.Printf("CountWMDTypes: %v", err)
+			http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
+			return
+		}
+	}
+	if err := writeListResponse(w, pagination, types, total); err != nil {
 		log.Printf("Encode WMD types: %v", err)
 	}
 }

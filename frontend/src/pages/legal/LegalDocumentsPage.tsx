@@ -3,6 +3,8 @@ import type { FormEvent } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { apiErrorMessage } from "../../apiError";
 import { apiFetch } from "../../apiFetch";
+import { isPaginatedResult } from "../../apiPagination";
+import PaginationControls from "../../components/common/PaginationControls";
 
 type LegalDocument = {
   id: number;
@@ -113,6 +115,10 @@ export default function LegalDocumentsPage() {
   const [typeFilter, setTypeFilter] = useState("");
   const [authorityFilter, setAuthorityFilter] = useState("");
   const [countryFilter, setCountryFilter] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [totalRecords, setTotalRecords] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
   const [error, setError] = useState("");
   const [catalogError, setCatalogError] = useState("");
   const [notice, setNotice] = useState("");
@@ -148,12 +154,14 @@ export default function LegalDocumentsPage() {
       setError("");
       try {
         const params = new URLSearchParams();
-        if (search.trim()) params.set("q", search.trim());
+        if (search.trim()) params.set("search", search.trim());
         if (scopeFilter !== "all") params.set("scope", scopeFilter);
         if (statusFilter !== "all") params.set("status", statusFilter);
         if (typeFilter) params.set("legal_doc_type_id", typeFilter);
         if (authorityFilter) params.set("issuing_authority_id", authorityFilter);
         if (countryFilter) params.set("country_id", countryFilter);
+        params.set("page", String(page));
+        params.set("page_size", String(pageSize));
 
         const response = await apiFetch(
           `/api/legal-documents${params.size ? `?${params.toString()}` : ""}`,
@@ -163,10 +171,14 @@ export default function LegalDocumentsPage() {
           throw new Error(await apiErrorMessage(response, "Không thể tải danh sách văn bản pháp lý"));
         }
         const data: unknown = await response.json();
-        if (!Array.isArray(data) || !data.every(isDocument)) {
+        if (!isPaginatedResult(data, isDocument)) {
           throw new Error("Dữ liệu danh sách văn bản pháp lý không hợp lệ");
         }
-        if (!controller.signal.aborted) setItems(data);
+        if (!controller.signal.aborted) {
+          setItems(data.data);
+          setTotalRecords(data.pagination.total_records);
+          setTotalPages(data.pagination.total_pages);
+        }
       } catch (err) {
         if (!controller.signal.aborted) {
           setError(err instanceof Error ? err.message : "Có lỗi xảy ra");
@@ -181,7 +193,7 @@ export default function LegalDocumentsPage() {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [routeId, refreshKey, search, scopeFilter, statusFilter, typeFilter, authorityFilter, countryFilter]);
+  }, [routeId, refreshKey, search, scopeFilter, statusFilter, typeFilter, authorityFilter, countryFilter, page, pageSize]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -190,9 +202,9 @@ export default function LegalDocumentsPage() {
       setCatalogError("");
       try {
         const [typesRes, authoritiesRes, countriesRes] = await Promise.all([
-          apiFetch("/api/legal-doc-types", { signal: controller.signal }),
-          apiFetch("/api/issuing-authorities", { signal: controller.signal }),
-          apiFetch("/api/countries?status=active", { signal: controller.signal }),
+          apiFetch("/api/legal-doc-types?reference=true", { signal: controller.signal }),
+          apiFetch("/api/issuing-authorities?reference=true", { signal: controller.signal }),
+          apiFetch("/api/countries?status=active&reference=true", { signal: controller.signal }),
         ]);
         if (!typesRes.ok || !authoritiesRes.ok || !countriesRes.ok) {
           throw new Error(await apiErrorMessage(typesRes.ok ? authoritiesRes.ok ? countriesRes : authoritiesRes : typesRes, "Không thể tải dữ liệu danh mục"));
@@ -530,10 +542,10 @@ export default function LegalDocumentsPage() {
             <>
               <div className="list-filters">
                 <label className="filter-field">Tìm kiếm
-                  <input value={search} maxLength={255} placeholder="Số hiệu, tiêu đề, cơ quan..." onChange={(event) => setSearch(event.target.value)} />
+                  <input value={search} maxLength={255} placeholder="Số hiệu, tiêu đề, cơ quan..." onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
                 </label>
                 <label className="filter-field">Phạm vi
-                  <select value={scopeFilter} onChange={(event) => setScopeFilter(event.target.value)}>
+                  <select value={scopeFilter} onChange={(event) => { setScopeFilter(event.target.value); setPage(1); }}>
                     <option value="all">Tất cả</option>
                     <option value="domestic">Trong nước</option>
                     <option value="international">Quốc tế</option>
@@ -542,7 +554,7 @@ export default function LegalDocumentsPage() {
                   </select>
                 </label>
                 <label className="filter-field">Trạng thái
-                  <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+                  <select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(1); }}>
                     <option value="all">Tất cả</option>
                     <option value="effective">Đang hiệu lực</option>
                     <option value="expired">Hết hiệu lực</option>
@@ -550,19 +562,19 @@ export default function LegalDocumentsPage() {
                   </select>
                 </label>
                 <label className="filter-field">Loại văn bản
-                  <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}>
+                  <select value={typeFilter} onChange={(event) => { setTypeFilter(event.target.value); setPage(1); }}>
                     <option value="">Tất cả</option>
                     {docTypes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                   </select>
                 </label>
                 <label className="filter-field">Cơ quan ban hành
-                  <select value={authorityFilter} onChange={(event) => setAuthorityFilter(event.target.value)}>
+                  <select value={authorityFilter} onChange={(event) => { setAuthorityFilter(event.target.value); setPage(1); }}>
                     <option value="">Tất cả</option>
                     {authorities.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                   </select>
                 </label>
                 <label className="filter-field">Quốc gia
-                  <select value={countryFilter} onChange={(event) => setCountryFilter(event.target.value)}>
+                  <select value={countryFilter} onChange={(event) => { setCountryFilter(event.target.value); setPage(1); }}>
                     <option value="">Tất cả</option>
                     {countries.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                   </select>
@@ -612,6 +624,18 @@ export default function LegalDocumentsPage() {
                   </tbody>
                 </table>
               </div>
+              <PaginationControls
+                page={page}
+                pageSize={pageSize}
+                totalRecords={totalRecords}
+                totalPages={totalPages}
+                loading={loading}
+                onPageChange={setPage}
+                onPageSizeChange={(size) => {
+                  setPageSize(size);
+                  setPage(1);
+                }}
+              />
             </>
           )}
         </>

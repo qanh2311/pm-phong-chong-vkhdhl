@@ -25,6 +25,24 @@ func (q *Queries) CountActiveDocumentsByType(ctx context.Context, id int64) (int
 	return column_1, err
 }
 
+const countDocumentTypes = `-- name: CountDocumentTypes :one
+SELECT COUNT(*)::bigint
+FROM document_types
+WHERE deleted_at IS NULL
+  AND (
+      $1::text = ''
+      OR name ILIKE '%' || $1::text || '%'
+      OR COALESCE(description, '') ILIKE '%' || $1::text || '%'
+  )
+`
+
+func (q *Queries) CountDocumentTypes(ctx context.Context, search string) (int64, error) {
+	row := q.db.QueryRow(ctx, countDocumentTypes, search)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createDocumentType = `-- name: CreateDocumentType :one
 INSERT INTO document_types (name, description)
 VALUES ($1, $2)
@@ -80,7 +98,15 @@ WHERE deleted_at IS NULL
       OR COALESCE(description, '') ILIKE '%' || $1::text || '%'
   )
 ORDER BY name ASC, id ASC
+LIMIT NULLIF($3::int, 0)
+OFFSET $2::int
 `
+
+type ListDocumentTypesParams struct {
+	Search    string `json:"search"`
+	RowOffset int32  `json:"row_offset"`
+	PageSize  int32  `json:"page_size"`
+}
 
 type ListDocumentTypesRow struct {
 	ID          int64              `json:"id"`
@@ -89,8 +115,8 @@ type ListDocumentTypesRow struct {
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 }
 
-func (q *Queries) ListDocumentTypes(ctx context.Context, search string) ([]ListDocumentTypesRow, error) {
-	rows, err := q.db.Query(ctx, listDocumentTypes, search)
+func (q *Queries) ListDocumentTypes(ctx context.Context, arg ListDocumentTypesParams) ([]ListDocumentTypesRow, error) {
+	rows, err := q.db.Query(ctx, listDocumentTypes, arg.Search, arg.RowOffset, arg.PageSize)
 	if err != nil {
 		return nil, err
 	}

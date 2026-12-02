@@ -38,7 +38,7 @@ func (h *LegalDocumentHandler) List(
 ) {
 	query := r.URL.Query()
 
-	search := strings.TrimSpace(query.Get("q"))
+	search := strings.TrimSpace(searchQuery(r))
 	scope := query.Get("scope")
 	status := query.Get("status")
 
@@ -83,6 +83,13 @@ func (h *LegalDocumentHandler) List(
 		return
 	}
 
+	pagination, err := parsePagination(r)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	limit, offset := pagination.sqlLimitOffset()
+
 	items, err := h.repo.List(
 		r.Context(),
 		search,
@@ -91,6 +98,8 @@ func (h *LegalDocumentHandler) List(
 		legalDocTypeID,
 		issuingAuthorityID,
 		countryID,
+		limit,
+		offset,
 	)
 	if err != nil {
 		log.Printf("ListLegalDocuments: %v", err)
@@ -98,9 +107,24 @@ func (h *LegalDocumentHandler) List(
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-
-	if err := json.NewEncoder(w).Encode(items); err != nil {
+	total := int64(0)
+	if !pagination.reference {
+		total, err = h.repo.Count(
+			r.Context(),
+			search,
+			scope,
+			status,
+			legalDocTypeID,
+			issuingAuthorityID,
+			countryID,
+		)
+		if err != nil {
+			log.Printf("CountLegalDocuments: %v", err)
+			http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
+			return
+		}
+	}
+	if err := writeListResponse(w, pagination, items, total); err != nil {
 		log.Printf("Encode legal documents: %v", err)
 	}
 }

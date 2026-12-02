@@ -9,13 +9,12 @@ import (
 
 type UserRepository struct {
 	queries *db.Queries
-} 
-
+}
 
 // Constructor
 func NewUserRepository(
 	q *db.Queries,
-)*UserRepository {
+) *UserRepository {
 	return &UserRepository{
 		queries: q,
 	}
@@ -33,12 +32,12 @@ func (r *UserRepository) GetByUsername(
 	}
 
 	return models.LoginUser{
-		ID:					user.ID,
-		Username: 			user.Username,
-		PasswordHash: 		user.PasswordHash,
-		Fullname: 			user.FullName,
-		Status: 			user.Status,
-		FailedLoginCount: 	user.FailedLoginCount,
+		ID:                 user.ID,
+		Username:           user.Username,
+		PasswordHash:       user.PasswordHash,
+		Fullname:           user.FullName,
+		Status:             user.Status,
+		FailedLoginCount:   user.FailedLoginCount,
 		MustChangePassword: user.MustChangePassword,
 	}, nil
 }

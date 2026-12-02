@@ -49,8 +49,18 @@ func (h *WMDGroupHandler) List(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	// 1. Gọi Repository lấy dữ liệu từ PostgreSQL.
-	groups, err := h.repo.List(r.Context())
+	search := strings.TrimSpace(searchQuery(r))
+	if utf8.RuneCountInString(search) > 255 {
+		http.Error(w, "Từ khóa tìm kiếm không được vượt quá 255 ký tự", http.StatusBadRequest)
+		return
+	}
+	pagination, err := parsePagination(r)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	limit, offset := pagination.sqlLimitOffset()
+	groups, err := h.repo.List(r.Context(), search, limit, offset)
 
 	// 2. Xử lý nếu truy vấn thất bại.
 	if err != nil {
@@ -64,10 +74,16 @@ func (h *WMDGroupHandler) List(
 		return
 	}
 
-	// 3. Trả kết quả JSON cho client.
-	w.Header().Set("Content-Type", "application/json")
-
-	if err := json.NewEncoder(w).Encode(groups); err != nil {
+	total := int64(0)
+	if !pagination.reference {
+		total, err = h.repo.Count(r.Context(), search)
+		if err != nil {
+			log.Printf("CountWMDGroups: %v", err)
+			http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
+			return
+		}
+	}
+	if err := writeListResponse(w, pagination, groups, total); err != nil {
 		log.Printf("Encode WMD groups: %v", err)
 	}
 }

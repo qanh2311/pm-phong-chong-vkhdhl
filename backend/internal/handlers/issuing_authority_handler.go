@@ -31,7 +31,15 @@ func (h *IssuingAuthorityHandler) List(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	search := strings.TrimSpace(r.URL.Query().Get("q"))
+	search := strings.TrimSpace(searchQuery(r))
+	status := r.URL.Query().Get("status")
+	if status == "" {
+		status = "all"
+	}
+	if status != "all" && status != "active" && status != "inactive" {
+		http.Error(w, "Trạng thái lọc không hợp lệ", http.StatusBadRequest)
+		return
+	}
 
 	if utf8.RuneCountInString(search) > 255 {
 		http.Error(
@@ -42,7 +50,13 @@ func (h *IssuingAuthorityHandler) List(
 		return
 	}
 
-	authorities, err := h.repo.List(r.Context(), search)
+	pagination, err := parsePagination(r)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	limit, offset := pagination.sqlLimitOffset()
+	authorities, err := h.repo.List(r.Context(), search, status, limit, offset)
 
 	if err != nil {
 		log.Printf("ListIssuingAuthorities: %v", err)
@@ -54,9 +68,16 @@ func (h *IssuingAuthorityHandler) List(
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-
-	if err := json.NewEncoder(w).Encode(authorities); err != nil {
+	total := int64(0)
+	if !pagination.reference {
+		total, err = h.repo.Count(r.Context(), search, status)
+		if err != nil {
+			log.Printf("CountIssuingAuthorities: %v", err)
+			http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
+			return
+		}
+	}
+	if err := writeListResponse(w, pagination, authorities, total); err != nil {
 		log.Printf("Encode issuing authorities: %v", err)
 	}
 }

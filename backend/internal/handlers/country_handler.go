@@ -31,7 +31,7 @@ func (h *CountryHandler) List(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	search := strings.TrimSpace(r.URL.Query().Get("q"))
+	search := strings.TrimSpace(searchQuery(r))
 	status := strings.TrimSpace(r.URL.Query().Get("status"))
 
 	if status == "" {
@@ -48,7 +48,14 @@ func (h *CountryHandler) List(
 		return
 	}
 
-	countries, err := h.repo.List(r.Context(), search, status)
+	pagination, err := parsePagination(r)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	limit, offset := pagination.sqlLimitOffset()
+
+	countries, err := h.repo.List(r.Context(), search, status, limit, offset)
 
 	if err != nil {
 		log.Printf("ListCountries: %v", err)
@@ -56,9 +63,16 @@ func (h *CountryHandler) List(
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-
-	if err := json.NewEncoder(w).Encode(countries); err != nil {
+	total := int64(0)
+	if !pagination.reference {
+		total, err = h.repo.Count(r.Context(), search, status)
+		if err != nil {
+			log.Printf("CountCountries: %v", err)
+			http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
+			return
+		}
+	}
+	if err := writeListResponse(w, pagination, countries, total); err != nil {
 		log.Printf("Encode countries: %v", err)
 	}
 }

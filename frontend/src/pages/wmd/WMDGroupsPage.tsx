@@ -3,6 +3,8 @@ import type { FormEvent } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { apiErrorMessage } from "../../apiError";
 import { apiFetch } from "../../apiFetch";
+import { isPaginatedResult } from "../../apiPagination";
+import PaginationControls from "../../components/common/PaginationControls";
 
 // ==========================================
 // 1. KIỂU DỮ LIỆU NHÓM PHÂN LOẠI
@@ -37,6 +39,10 @@ export default function WMDGroupsPage() {
 
   // Tìm kiếm trong danh sách.
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [totalRecords, setTotalRecords] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
 
   // Popup thêm/sửa.
   // Các trường nhập liệu.
@@ -84,7 +90,12 @@ export default function WMDGroupsPage() {
       setError("");
 
       try {
-        const response = await apiFetch("/api/wmd-groups", {
+        const params = new URLSearchParams({
+          search: search.trim(),
+          page: String(page),
+          page_size: String(pageSize),
+        });
+        const response = await apiFetch(`/api/wmd-groups?${params}`, {
           signal: controller.signal,
         });
 
@@ -99,12 +110,21 @@ export default function WMDGroupsPage() {
 
         const data: unknown = await response.json();
 
-        if (!Array.isArray(data)) {
-          throw new Error("Dữ liệu API không hợp lệ");
+        if (!isPaginatedResult(data, (item): item is WMDGroup =>
+          typeof item === "object" && item !== null &&
+          "id" in item && typeof item.id === "number" &&
+          "code" in item && typeof item.code === "string" &&
+          "name" in item && typeof item.name === "string" &&
+          "sort_order" in item && typeof item.sort_order === "number" &&
+          "is_active" in item && typeof item.is_active === "boolean"
+        )) {
+          throw new Error("Dữ liệu danh sách nhóm VKHDHL không hợp lệ");
         }
 
         if (!controller.signal.aborted) {
-          setGroups(data as WMDGroup[]);
+          setGroups(data.data);
+          setTotalRecords(data.pagination.total_records);
+          setTotalPages(data.pagination.total_pages);
         }
       } catch (err) {
         if (!controller.signal.aborted) {
@@ -120,7 +140,7 @@ export default function WMDGroupsPage() {
     void loadGroups();
 
     return () => controller.abort();
-  }, [refreshKey]);
+  }, [refreshKey, search, page, pageSize]);
 
   useEffect(() => {
     if (isCreateRoute) {
@@ -145,17 +165,7 @@ export default function WMDGroupsPage() {
   // 4. TÌM KIẾM TRONG DANH SÁCH ĐÃ TẢI
   // ==========================================
 
-  const keyword = search.trim().toLowerCase();
-
-  const filteredGroups = groups
-    .filter((item) => {
-      return (
-        item.code.toLowerCase().includes(keyword) ||
-        item.name.toLowerCase().includes(keyword) ||
-        (item.description ?? "").toLowerCase().includes(keyword)
-      );
-    })
-    .sort((a, b) => a.id - b.id);
+  const filteredGroups = groups;
 
   // 5. MỞ POPUP THÊM MỚI
 
@@ -300,7 +310,10 @@ export default function WMDGroupsPage() {
         type="search"
         value={search}
         placeholder="Tìm theo mã, tên hoặc mô tả..."
-        onChange={(event) => setSearch(event.target.value)}
+        onChange={(event) => {
+          setSearch(event.target.value);
+          setPage(1);
+        }}
       />
 
       {/* Thông báo */}
@@ -338,7 +351,7 @@ export default function WMDGroupsPage() {
       ) : (
         <>
           <p className="record-count">
-            Hiển thị <strong>{filteredGroups.length}</strong> / {groups.length}{" "}
+            Hiển thị <strong>{groups.length}</strong> / {totalRecords}{" "}
             nhóm
           </p>
 
@@ -360,7 +373,7 @@ export default function WMDGroupsPage() {
               <tbody>
                 {filteredGroups.map((item, index) => (
                   <tr key={item.id}>
-                    <td>{index + 1}</td>
+                    <td>{(page - 1) * pageSize + index + 1}</td>
                     <td>{item.code}</td>
                     <td>{item.name}</td>
                     <td>{item.description || "—"}</td>
@@ -395,6 +408,18 @@ export default function WMDGroupsPage() {
               </tbody>
             </table>
           </div>
+          <PaginationControls
+            page={page}
+            pageSize={pageSize}
+            totalRecords={totalRecords}
+            totalPages={totalPages}
+            loading={loading}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
+          />
 
           {filteredGroups.length === 0 && (
             <p className="empty-message">

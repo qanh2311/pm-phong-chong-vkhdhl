@@ -2,11 +2,11 @@ package repositories
 
 import (
 	"context"
-	"time"
 	"errors"
 	"example.com/pm-phong-chong-vkhdhl/backend/internal/db"
 	"example.com/pm-phong-chong-vkhdhl/backend/internal/models"
 	"github.com/jackc/pgx/v5/pgtype"
+	"time"
 )
 
 // reposirory
@@ -15,7 +15,7 @@ type UserSessionRepository struct {
 }
 
 // Constructor
-func NewUserSessionRepository (
+func NewUserSessionRepository(
 	q *db.Queries,
 ) *UserSessionRepository {
 	return &UserSessionRepository{
@@ -32,10 +32,10 @@ func (r *UserSessionRepository) Create(
 ) (models.UserSession, error) {
 	// 1. Chuẩn bị dữ liệu cho sqlc
 	input := db.CreateUserSessionParams{
-		UserID: 			userID,
-		RefreshTokenHash: 	tokenHash,
+		UserID:           userID,
+		RefreshTokenHash: tokenHash,
 		ExpiresAt: pgtype.Timestamptz{
-			Time: expiresAt.UTC(),
+			Time:  expiresAt.UTC(),
 			Valid: true,
 		},
 	}
@@ -51,13 +51,12 @@ func (r *UserSessionRepository) Create(
 
 	// 3. Trả kết quả
 	return models.UserSession{
-		ID: 		session.ID,
-		UserID: 	session.UserID,
-		CreatedAt: 	session.CreatedAt.Time,
-		ExpiresAt: 	session.ExpiresAt.Time,
+		ID:        session.ID,
+		UserID:    session.UserID,
+		CreatedAt: session.CreatedAt.Time,
+		ExpiresAt: session.ExpiresAt.Time,
 	}, nil
 }
-
 
 type RotatedSession struct {
 	ID        int64
@@ -126,19 +125,18 @@ func (r *UserSessionRepository) RevokeSession(
 	return rowsAffected > 0, nil
 }
 
-
 // GetActive - Kiểm tra phiên bản đăng nhập còn hiệu lực
-func (r *UserSessionRepository) GetActive (
+func (r *UserSessionRepository) GetActive(
 	ctx context.Context,
 	sessionID int64,
 	userID int64,
 ) (models.ActiveUserSession, error) {
 	// 1. truy vấn phiên đăng nhập
-	session, err := r.queries.GetActiveUserSession (
+	session, err := r.queries.GetActiveUserSession(
 		ctx,
-		db.GetActiveUserSessionParams {
+		db.GetActiveUserSessionParams{
 			SessionID: sessionID,
-			UserID: userID,
+			UserID:    userID,
 		},
 	)
 
@@ -148,8 +146,8 @@ func (r *UserSessionRepository) GetActive (
 
 	// 2. Chuyển dữ liệu sang Model
 	return models.ActiveUserSession{
-		SessionID: 			session.SessionID,
-		UserID: 			session.UserID,
+		SessionID:          session.SessionID,
+		UserID:             session.UserID,
 		MustChangePassword: session.MustChangePassword,
 	}, nil
 }

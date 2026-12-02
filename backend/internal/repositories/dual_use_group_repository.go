@@ -25,8 +25,20 @@ func NewDualUseGroupRepository(q *db.Queries, pool *pgxpool.Pool) *DualUseGroupR
 // 3. GET - Danh sách.
 func (r *DualUseGroupRepository) List(
 	ctx context.Context,
+	search string,
+	status string,
+	pageSize int32,
+	offset int32,
 ) ([]db.DualUseGroup, error) {
-	return r.queries.ListDualUseGroups(ctx)
+	return r.queries.ListDualUseGroups(ctx, db.ListDualUseGroupsParams{
+		Search: search, Status: status, PageSize: pageSize, RowOffset: offset,
+	})
+}
+
+func (r *DualUseGroupRepository) Count(ctx context.Context, search, status string) (int64, error) {
+	return r.queries.CountDualUseGroups(ctx, db.CountDualUseGroupsParams{
+		Search: search, Status: status,
+	})
 }
 
 // 4. GET - Chi tiết.

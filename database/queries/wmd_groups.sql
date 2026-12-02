@@ -16,7 +16,26 @@ SELECT
     deleted_at
 FROM wmd_group
 WHERE deleted_at IS NULL
-ORDER BY sort_order ASC, id ASC;
+  AND (
+      sqlc.arg(search)::text = ''
+      OR code ILIKE '%' || sqlc.arg(search)::text || '%'
+      OR name ILIKE '%' || sqlc.arg(search)::text || '%'
+      OR COALESCE(description, '') ILIKE '%' || sqlc.arg(search)::text || '%'
+  )
+ORDER BY sort_order ASC, id ASC
+LIMIT NULLIF(sqlc.arg(page_size)::int, 0)
+OFFSET sqlc.arg(row_offset)::int;
+
+-- name: CountWMDGroups :one
+SELECT COUNT(*)::bigint
+FROM wmd_group
+WHERE deleted_at IS NULL
+  AND (
+      sqlc.arg(search)::text = ''
+      OR code ILIKE '%' || sqlc.arg(search)::text || '%'
+      OR name ILIKE '%' || sqlc.arg(search)::text || '%'
+      OR COALESCE(description, '') ILIKE '%' || sqlc.arg(search)::text || '%'
+  );
 
 -- name: GetWMDGroupForUpdate :one
 SELECT

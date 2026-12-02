@@ -1,7 +1,36 @@
 -- name: ListDualUseGroups :many
 SELECT * FROM dual_use_group
 WHERE deleted_at IS NULL
-ORDER BY id ASC;
+  AND (
+      sqlc.arg(search)::text = ''
+      OR code ILIKE '%' || sqlc.arg(search)::text || '%'
+      OR name ILIKE '%' || sqlc.arg(search)::text || '%'
+      OR COALESCE(description, '') ILIKE '%' || sqlc.arg(search)::text || '%'
+  )
+  AND (
+      sqlc.arg(status)::text = 'all'
+      OR (sqlc.arg(status)::text = 'active' AND is_active = TRUE)
+      OR (sqlc.arg(status)::text = 'inactive' AND is_active = FALSE)
+  )
+ORDER BY id ASC
+LIMIT NULLIF(sqlc.arg(page_size)::int, 0)
+OFFSET sqlc.arg(row_offset)::int;
+
+-- name: CountDualUseGroups :one
+SELECT COUNT(*)::bigint
+FROM dual_use_group
+WHERE deleted_at IS NULL
+  AND (
+      sqlc.arg(search)::text = ''
+      OR code ILIKE '%' || sqlc.arg(search)::text || '%'
+      OR name ILIKE '%' || sqlc.arg(search)::text || '%'
+      OR COALESCE(description, '') ILIKE '%' || sqlc.arg(search)::text || '%'
+  )
+  AND (
+      sqlc.arg(status)::text = 'all'
+      OR (sqlc.arg(status)::text = 'active' AND is_active = TRUE)
+      OR (sqlc.arg(status)::text = 'inactive' AND is_active = FALSE)
+  );
 
 
 -- name: GetDualUseGroup :one

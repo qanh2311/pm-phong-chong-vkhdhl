@@ -8,24 +8,24 @@ import (
 
 func TestRequireAuth(t *testing.T) {
 	tests := []struct {
-		name			string
-		authorization	string
-	} {
+		name          string
+		authorization string
+	}{
 		{
-			name:			"Không có Authorization",
-			authorization: 	"",
+			name:          "Không có Authorization",
+			authorization: "",
 		},
 		{
-			name:			"Sai loại xác thực",
-			authorization:	"Basic abc123",
+			name:          "Sai loại xác thực",
+			authorization: "Basic abc123",
 		},
 		{
-			name:			"Bearer thiếu token",
-			authorization: 	"Bearer",
+			name:          "Bearer thiếu token",
+			authorization: "Bearer",
 		},
 		{
-			name: 			"JWT không hợp lệ",
-			authorization: 	"Bearer abc.def.ghi",
+			name:          "JWT không hợp lệ",
+			authorization: "Bearer abc.def.ghi",
 		},
 	}
 
@@ -40,7 +40,7 @@ func TestRequireAuth(t *testing.T) {
 			next := http.HandlerFunc(func(
 				w http.ResponseWriter,
 				r *http.Request,
-			){
+			) {
 				t.Error("Request không hợp lệ đã vượt qua middleware")
 			})
 

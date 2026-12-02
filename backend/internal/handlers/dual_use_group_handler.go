@@ -36,7 +36,26 @@ func (h *DualUseGroupHandler) List(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	items, err := h.repo.List(r.Context())
+	search := strings.TrimSpace(searchQuery(r))
+	if utf8.RuneCountInString(search) > 255 {
+		http.Error(w, "Từ khóa tìm kiếm không được vượt quá 255 ký tự", http.StatusBadRequest)
+		return
+	}
+	status := r.URL.Query().Get("status")
+	if status == "" {
+		status = "all"
+	}
+	if status != "all" && status != "active" && status != "inactive" {
+		http.Error(w, "Trạng thái lọc không hợp lệ", http.StatusBadRequest)
+		return
+	}
+	pagination, err := parsePagination(r)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	limit, offset := pagination.sqlLimitOffset()
+	items, err := h.repo.List(r.Context(), search, status, limit, offset)
 
 	if err != nil {
 		log.Printf("ListDualUseGroups: %v", err)
@@ -44,8 +63,16 @@ func (h *DualUseGroupHandler) List(
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(items); err != nil {
+	total := int64(0)
+	if !pagination.reference {
+		total, err = h.repo.Count(r.Context(), search, status)
+		if err != nil {
+			log.Printf("CountDualUseGroups: %v", err)
+			http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
+			return
+		}
+	}
+	if err := writeListResponse(w, pagination, items, total); err != nil {
 		log.Printf("Encode dual-use groups: %v", err)
 	}
 }

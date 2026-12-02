@@ -26,6 +26,25 @@ func (q *Queries) CountActiveWMDTypes(ctx context.Context, groupID int64) (int64
 	return column_1, err
 }
 
+const countWMDGroups = `-- name: CountWMDGroups :one
+SELECT COUNT(*)::bigint
+FROM wmd_group
+WHERE deleted_at IS NULL
+  AND (
+      $1::text = ''
+      OR code ILIKE '%' || $1::text || '%'
+      OR name ILIKE '%' || $1::text || '%'
+      OR COALESCE(description, '') ILIKE '%' || $1::text || '%'
+  )
+`
+
+func (q *Queries) CountWMDGroups(ctx context.Context, search string) (int64, error) {
+	row := q.db.QueryRow(ctx, countWMDGroups, search)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createWMDGroup = `-- name: CreateWMDGroup :one
 
 INSERT INTO wmd_group (
@@ -153,14 +172,28 @@ SELECT
     deleted_at
 FROM wmd_group
 WHERE deleted_at IS NULL
+  AND (
+      $1::text = ''
+      OR code ILIKE '%' || $1::text || '%'
+      OR name ILIKE '%' || $1::text || '%'
+      OR COALESCE(description, '') ILIKE '%' || $1::text || '%'
+  )
 ORDER BY sort_order ASC, id ASC
+LIMIT NULLIF($3::int, 0)
+OFFSET $2::int
 `
+
+type ListWMDGroupsParams struct {
+	Search    string `json:"search"`
+	RowOffset int32  `json:"row_offset"`
+	PageSize  int32  `json:"page_size"`
+}
 
 // ==========================================
 // UC1: LẤY DANH SÁCH NHÓM PHÂN LOẠI VKHDHL
 // ==========================================
-func (q *Queries) ListWMDGroups(ctx context.Context) ([]WmdGroup, error) {
-	rows, err := q.db.Query(ctx, listWMDGroups)
+func (q *Queries) ListWMDGroups(ctx context.Context, arg ListWMDGroupsParams) ([]WmdGroup, error) {
+	rows, err := q.db.Query(ctx, listWMDGroups, arg.Search, arg.RowOffset, arg.PageSize)
 	if err != nil {
 		return nil, err
 	}

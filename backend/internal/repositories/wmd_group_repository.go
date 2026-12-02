@@ -38,9 +38,18 @@ func NewWMDGroupRepository(
 
 func (repo *WMDGroupRepository) List(
 	ctx context.Context,
+	search string,
+	pageSize int32,
+	offset int32,
 ) ([]db.WmdGroup, error) {
+	return repo.queries.ListWMDGroups(ctx, db.ListWMDGroupsParams{
+		Search:   search,
+		PageSize: pageSize, RowOffset: offset,
+	})
+}
 
-	return repo.queries.ListWMDGroups(ctx)
+func (repo *WMDGroupRepository) Count(ctx context.Context, search string) (int64, error) {
+	return repo.queries.CountWMDGroups(ctx, search)
 }
 
 // ==========================================

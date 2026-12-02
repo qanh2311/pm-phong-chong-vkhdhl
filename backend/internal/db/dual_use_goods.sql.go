@@ -11,6 +11,62 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countDualUseGoodStatuses = `-- name: CountDualUseGoodStatuses :one
+SELECT
+    COUNT(*) FILTER (WHERE is_active)::bigint AS active_count,
+    COUNT(*) FILTER (WHERE NOT is_active)::bigint AS inactive_count
+FROM dual_use_good
+WHERE deleted_at IS NULL
+`
+
+type CountDualUseGoodStatusesRow struct {
+	ActiveCount   int64 `json:"active_count"`
+	InactiveCount int64 `json:"inactive_count"`
+}
+
+func (q *Queries) CountDualUseGoodStatuses(ctx context.Context) (CountDualUseGoodStatusesRow, error) {
+	row := q.db.QueryRow(ctx, countDualUseGoodStatuses)
+	var i CountDualUseGoodStatusesRow
+	err := row.Scan(&i.ActiveCount, &i.InactiveCount)
+	return i, err
+}
+
+const countDualUseGoods = `-- name: CountDualUseGoods :one
+SELECT COUNT(*)::bigint
+FROM dual_use_good AS g
+JOIN dual_use_group AS gr ON g.group_id = gr.id
+WHERE g.deleted_at IS NULL
+  AND (
+      $1::text = ''
+      OR g.code ILIKE '%' || $1::text || '%'
+      OR g.name ILIKE '%' || $1::text || '%'
+      OR COALESCE(g.other_names, '') ILIKE '%' || $1::text || '%'
+      OR COALESCE(g.hs_code, '') ILIKE '%' || $1::text || '%'
+  )
+  AND (
+      $2::bigint = 0
+      OR g.group_id = $2::bigint
+  )
+  AND (
+      $3::text = 'all'
+      OR ($3::text = 'active' AND g.is_active = TRUE)
+      OR ($3::text = 'inactive' AND g.is_active = FALSE)
+  )
+`
+
+type CountDualUseGoodsParams struct {
+	Search  string `json:"search"`
+	GroupID int64  `json:"group_id"`
+	Status  string `json:"status"`
+}
+
+func (q *Queries) CountDualUseGoods(ctx context.Context, arg CountDualUseGoodsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countDualUseGoods, arg.Search, arg.GroupID, arg.Status)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createDualUseGood = `-- name: CreateDualUseGood :one
 INSERT INTO dual_use_good (
     group_id,
@@ -127,8 +183,34 @@ FROM dual_use_good AS g
 JOIN dual_use_group AS gr
     ON g.group_id = gr.id
 WHERE g.deleted_at IS NULL
+  AND (
+      $1::text = ''
+      OR g.code ILIKE '%' || $1::text || '%'
+      OR g.name ILIKE '%' || $1::text || '%'
+      OR COALESCE(g.other_names, '') ILIKE '%' || $1::text || '%'
+      OR COALESCE(g.hs_code, '') ILIKE '%' || $1::text || '%'
+  )
+  AND (
+      $2::bigint = 0
+      OR g.group_id = $2::bigint
+  )
+  AND (
+      $3::text = 'all'
+      OR ($3::text = 'active' AND g.is_active = TRUE)
+      OR ($3::text = 'inactive' AND g.is_active = FALSE)
+  )
 ORDER BY g.id ASC
+LIMIT NULLIF($5::int, 0)
+OFFSET $4::int
 `
+
+type ListDualUseGoodsParams struct {
+	Search    string `json:"search"`
+	GroupID   int64  `json:"group_id"`
+	Status    string `json:"status"`
+	RowOffset int32  `json:"row_offset"`
+	PageSize  int32  `json:"page_size"`
+}
 
 type ListDualUseGoodsRow struct {
 	ID             int64              `json:"id"`
@@ -145,8 +227,14 @@ type ListDualUseGoodsRow struct {
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 }
 
-func (q *Queries) ListDualUseGoods(ctx context.Context) ([]ListDualUseGoodsRow, error) {
-	rows, err := q.db.Query(ctx, listDualUseGoods)
+func (q *Queries) ListDualUseGoods(ctx context.Context, arg ListDualUseGoodsParams) ([]ListDualUseGoodsRow, error) {
+	rows, err := q.db.Query(ctx, listDualUseGoods,
+		arg.Search,
+		arg.GroupID,
+		arg.Status,
+		arg.RowOffset,
+		arg.PageSize,
+	)
 	if err != nil {
 		return nil, err
 	}

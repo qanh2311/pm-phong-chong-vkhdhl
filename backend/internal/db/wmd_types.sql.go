@@ -38,6 +38,42 @@ func (q *Queries) CountWMDTypeReferences(ctx context.Context, wmdTypeID int64) (
 	return column_1, err
 }
 
+const countWMDTypes = `-- name: CountWMDTypes :one
+SELECT COUNT(*)::bigint
+FROM wmd_type AS wt
+JOIN wmd_group AS wg ON wt.group_id = wg.id
+WHERE wt.deleted_at IS NULL
+  AND (
+      $1::text = ''
+      OR wt.code ILIKE '%' || $1::text || '%'
+      OR wt.name ILIKE '%' || $1::text || '%'
+      OR COALESCE(wt.other_names, '') ILIKE '%' || $1::text || '%'
+      OR wg.name ILIKE '%' || $1::text || '%'
+  )
+  AND (
+      $2::bigint = 0
+      OR wt.group_id = $2::bigint
+  )
+  AND (
+      $3::text = 'all'
+      OR ($3::text = 'active' AND wt.is_active = TRUE)
+      OR ($3::text = 'inactive' AND wt.is_active = FALSE)
+  )
+`
+
+type CountWMDTypesParams struct {
+	Search  string `json:"search"`
+	GroupID int64  `json:"group_id"`
+	Status  string `json:"status"`
+}
+
+func (q *Queries) CountWMDTypes(ctx context.Context, arg CountWMDTypesParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countWMDTypes, arg.Search, arg.GroupID, arg.Status)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createWMDType = `-- name: CreateWMDType :one
 
 INSERT INTO wmd_type (
@@ -158,8 +194,34 @@ FROM wmd_type AS wt
 JOIN wmd_group AS wg
     ON wt.group_id = wg.id
 WHERE wt.deleted_at IS NULL
+  AND (
+      $1::text = ''
+      OR wt.code ILIKE '%' || $1::text || '%'
+      OR wt.name ILIKE '%' || $1::text || '%'
+      OR COALESCE(wt.other_names, '') ILIKE '%' || $1::text || '%'
+      OR wg.name ILIKE '%' || $1::text || '%'
+  )
+  AND (
+      $2::bigint = 0
+      OR wt.group_id = $2::bigint
+  )
+  AND (
+      $3::text = 'all'
+      OR ($3::text = 'active' AND wt.is_active = TRUE)
+      OR ($3::text = 'inactive' AND wt.is_active = FALSE)
+  )
 ORDER BY wt.id ASC
+LIMIT NULLIF($5::int, 0)
+OFFSET $4::int
 `
+
+type ListWMDTypesParams struct {
+	Search    string `json:"search"`
+	GroupID   int64  `json:"group_id"`
+	Status    string `json:"status"`
+	RowOffset int32  `json:"row_offset"`
+	PageSize  int32  `json:"page_size"`
+}
 
 type ListWMDTypesRow struct {
 	ID              int64              `json:"id"`
@@ -179,8 +241,14 @@ type ListWMDTypesRow struct {
 // ==========================================
 // UC2: LẤY DANH SÁCH CÁC LOẠI VKHDHL
 // ==========================================
-func (q *Queries) ListWMDTypes(ctx context.Context) ([]ListWMDTypesRow, error) {
-	rows, err := q.db.Query(ctx, listWMDTypes)
+func (q *Queries) ListWMDTypes(ctx context.Context, arg ListWMDTypesParams) ([]ListWMDTypesRow, error) {
+	rows, err := q.db.Query(ctx, listWMDTypes,
+		arg.Search,
+		arg.GroupID,
+		arg.Status,
+		arg.RowOffset,
+		arg.PageSize,
+	)
 	if err != nil {
 		return nil, err
 	}

@@ -3,6 +3,8 @@ import type { FormEvent } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { apiErrorMessage } from "../../apiError";
 import { apiFetch } from "../../apiFetch";
+import { isPaginatedResult } from "../../apiPagination";
+import PaginationControls from "../../components/common/PaginationControls";
 
 type LegalDocType = {
   id: number;
@@ -56,6 +58,10 @@ export default function LegalDocTypesPage() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [totalRecords, setTotalRecords] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -106,6 +112,9 @@ export default function LegalDocTypesPage() {
         if (keyword) {
           params.set("q", keyword);
         }
+        params.set("status", status);
+        params.set("page", String(page));
+        params.set("page_size", String(pageSize));
 
         const queryString = params.toString();
         const url = `/api/legal-doc-types${
@@ -127,14 +136,16 @@ export default function LegalDocTypesPage() {
 
         const data: unknown = await response.json();
 
-        if (!Array.isArray(data) || !data.every(isLegalDocType)) {
+        if (!isPaginatedResult(data, isLegalDocType)) {
           throw new Error(
             "Dữ liệu danh sách loại văn bản pháp lý không hợp lệ",
           );
         }
 
         if (!controller.signal.aborted) {
-          setItems(data);
+          setItems(data.data);
+          setTotalRecords(data.pagination.total_records);
+          setTotalPages(data.pagination.total_pages);
         }
       } catch (err) {
         if (!controller.signal.aborted) {
@@ -153,7 +164,7 @@ export default function LegalDocTypesPage() {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [routeId, refreshKey, search]);
+  }, [routeId, refreshKey, search, status, page, pageSize]);
 
   // 5. GET chi tiết theo ID.
   // Sử dụng cho cả trang chi tiết và trang sửa.
@@ -227,14 +238,7 @@ export default function LegalDocTypesPage() {
     }
   }, [isCreateRoute, isEditRoute, location.pathname, routeItem]);
 
-  // 7. Lọc trạng thái trên danh sách đã tải.
-  const filteredItems = items
-    .filter((item) => {
-      if (status === "active") return item.is_active;
-      if (status === "inactive") return !item.is_active;
-      return true;
-    })
-    .sort((a, b) => a.id - b.id);
+  const filteredItems = items;
 
   function openCreate() {
     navigate("/legal-doc-types/new");
@@ -508,7 +512,10 @@ export default function LegalDocTypesPage() {
                 type="search"
                 value={search}
                 placeholder="Nhập mã hoặc tên loại văn bản..."
-                onChange={(event) => setSearch(event.target.value)}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  setPage(1);
+                }}
               />
             </label>
 
@@ -517,9 +524,10 @@ export default function LegalDocTypesPage() {
               <select
                 id="legal-doc-type-status"
                 value={status}
-                onChange={(event) =>
-                  setStatus(event.target.value as StatusFilter)
-                }
+                onChange={(event) => {
+                  setStatus(event.target.value as StatusFilter);
+                  setPage(1);
+                }}
               >
                 <option value="all">Tất cả</option>
                 <option value="active">Đang hoạt động</option>
@@ -534,6 +542,7 @@ export default function LegalDocTypesPage() {
               onClick={() => {
                 setSearch("");
                 setStatus("all");
+                setPage(1);
               }}
             >
               Xóa bộ lọc
@@ -547,7 +556,7 @@ export default function LegalDocTypesPage() {
               <>
                 <p className="record-count">
                   Hiển thị <strong>{filteredItems.length}</strong> /{" "}
-                  {items.length} loại văn bản
+                  {totalRecords} loại văn bản
                 </p>
 
                 <div className="table-scroll">
@@ -566,7 +575,7 @@ export default function LegalDocTypesPage() {
                     <tbody>
                       {filteredItems.map((item, index) => (
                         <tr key={item.id}>
-                          <td>{index + 1}</td>
+                          <td>{(page - 1) * pageSize + index + 1}</td>
                           <td>{item.code}</td>
                           <td>{item.name}</td>
                           <td>{item.description || "—"}</td>
@@ -617,6 +626,18 @@ export default function LegalDocTypesPage() {
                       : "Chưa có loại văn bản pháp lý nào."}
                   </p>
                 )}
+                <PaginationControls
+                  page={page}
+                  pageSize={pageSize}
+                  totalRecords={totalRecords}
+                  totalPages={totalPages}
+                  loading={loading}
+                  onPageChange={setPage}
+                  onPageSizeChange={(size) => {
+                    setPageSize(size);
+                    setPage(1);
+                  }}
+                />
               </>
             )
           )}

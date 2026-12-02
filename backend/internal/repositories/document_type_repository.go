@@ -51,8 +51,12 @@ func toDocumentTypeResponse(
 func (repo *DocumentTypeRepository) List(
 	ctx context.Context,
 	search string,
+	pageSize int32,
+	offset int32,
 ) ([]models.DocumentTypeResponse, error) {
-	rows, err := repo.queries.ListDocumentTypes(ctx, search)
+	rows, err := repo.queries.ListDocumentTypes(ctx, db.ListDocumentTypesParams{
+		Search: search, PageSize: pageSize, RowOffset: offset,
+	})
 
 	if err != nil {
 		return nil, err
@@ -73,6 +77,10 @@ func (repo *DocumentTypeRepository) List(
 	}
 
 	return result, nil
+}
+
+func (repo *DocumentTypeRepository) Count(ctx context.Context, search string) (int64, error) {
+	return repo.queries.CountDocumentTypes(ctx, search)
 }
 
 // POST: Thêm loại tài liệu.

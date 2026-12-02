@@ -46,7 +46,25 @@ WHERE c.deleted_at IS NULL
           AND c.is_active = FALSE
       )
   )
-ORDER BY c.id DESC;
+ORDER BY c.id DESC
+LIMIT NULLIF(sqlc.arg(page_size)::int, 0)
+OFFSET sqlc.arg(row_offset)::int;
+
+-- name: CountCountries :one
+SELECT COUNT(*)::bigint
+FROM country c
+WHERE c.deleted_at IS NULL
+  AND (
+      sqlc.arg(search)::text = ''
+      OR c.code ILIKE '%' || sqlc.arg(search)::text || '%'
+      OR c.name ILIKE '%' || sqlc.arg(search)::text || '%'
+      OR COALESCE(c.name_en, '') ILIKE '%' || sqlc.arg(search)::text || '%'
+  )
+  AND (
+      sqlc.arg(status)::text = 'all'
+      OR (sqlc.arg(status)::text = 'active' AND c.is_active = TRUE)
+      OR (sqlc.arg(status)::text = 'inactive' AND c.is_active = FALSE)
+  );
 
 
 -- name: GetCountryByID :one

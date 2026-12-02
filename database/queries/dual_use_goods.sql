@@ -17,7 +17,54 @@ FROM dual_use_good AS g
 JOIN dual_use_group AS gr
     ON g.group_id = gr.id
 WHERE g.deleted_at IS NULL
-ORDER BY g.id ASC;
+  AND (
+      sqlc.arg(search)::text = ''
+      OR g.code ILIKE '%' || sqlc.arg(search)::text || '%'
+      OR g.name ILIKE '%' || sqlc.arg(search)::text || '%'
+      OR COALESCE(g.other_names, '') ILIKE '%' || sqlc.arg(search)::text || '%'
+      OR COALESCE(g.hs_code, '') ILIKE '%' || sqlc.arg(search)::text || '%'
+  )
+  AND (
+      sqlc.arg(group_id)::bigint = 0
+      OR g.group_id = sqlc.arg(group_id)::bigint
+  )
+  AND (
+      sqlc.arg(status)::text = 'all'
+      OR (sqlc.arg(status)::text = 'active' AND g.is_active = TRUE)
+      OR (sqlc.arg(status)::text = 'inactive' AND g.is_active = FALSE)
+  )
+ORDER BY g.id ASC
+LIMIT NULLIF(sqlc.arg(page_size)::int, 0)
+OFFSET sqlc.arg(row_offset)::int;
+
+-- name: CountDualUseGoods :one
+SELECT COUNT(*)::bigint
+FROM dual_use_good AS g
+JOIN dual_use_group AS gr ON g.group_id = gr.id
+WHERE g.deleted_at IS NULL
+  AND (
+      sqlc.arg(search)::text = ''
+      OR g.code ILIKE '%' || sqlc.arg(search)::text || '%'
+      OR g.name ILIKE '%' || sqlc.arg(search)::text || '%'
+      OR COALESCE(g.other_names, '') ILIKE '%' || sqlc.arg(search)::text || '%'
+      OR COALESCE(g.hs_code, '') ILIKE '%' || sqlc.arg(search)::text || '%'
+  )
+  AND (
+      sqlc.arg(group_id)::bigint = 0
+      OR g.group_id = sqlc.arg(group_id)::bigint
+  )
+  AND (
+      sqlc.arg(status)::text = 'all'
+      OR (sqlc.arg(status)::text = 'active' AND g.is_active = TRUE)
+      OR (sqlc.arg(status)::text = 'inactive' AND g.is_active = FALSE)
+  );
+
+-- name: CountDualUseGoodStatuses :one
+SELECT
+    COUNT(*) FILTER (WHERE is_active)::bigint AS active_count,
+    COUNT(*) FILTER (WHERE NOT is_active)::bigint AS inactive_count
+FROM dual_use_good
+WHERE deleted_at IS NULL;
 
 
 -- name: CreateDualUseGood :one

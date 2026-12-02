@@ -30,7 +30,7 @@ func TestPasswordHelpers(t *testing.T) {
 	}
 
 	// 5. Hash không hợp lệ
-	if CheckPassword(password, "invalid_hash"){
+	if CheckPassword(password, "invalid_hash") {
 		t.Error("Chấp nhận hash khoogn hợp lệ")
 	}
 

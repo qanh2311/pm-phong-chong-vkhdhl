@@ -11,6 +11,33 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countDocuments = `-- name: CountDocuments :one
+SELECT COUNT(*)::bigint
+FROM documents
+WHERE deleted_at IS NULL
+AND (
+    $1::text = ''
+    OR title ILIKE '%' || $1::text || '%'
+    OR COALESCE(description, '') ILIKE '%' || $1::text || '%'
+)
+AND (
+    $2::bigint = 0
+    OR document_type_id = $2::bigint
+)
+`
+
+type CountDocumentsParams struct {
+	Search         string `json:"search"`
+	DocumentTypeID int64  `json:"document_type_id"`
+}
+
+func (q *Queries) CountDocuments(ctx context.Context, arg CountDocumentsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countDocuments, arg.Search, arg.DocumentTypeID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createDocument = `-- name: CreateDocument :one
 INSERT INTO documents (
     document_type_id,
@@ -64,11 +91,15 @@ AND (
     OR document_type_id = $2::bigint
 )
 ORDER BY id DESC
+LIMIT NULLIF($4::int, 0)
+OFFSET $3::int
 `
 
 type ListDocumentsParams struct {
 	Search         string `json:"search"`
 	DocumentTypeID int64  `json:"document_type_id"`
+	RowOffset      int32  `json:"row_offset"`
+	PageSize       int32  `json:"page_size"`
 }
 
 type ListDocumentsRow struct {
@@ -79,7 +110,12 @@ type ListDocumentsRow struct {
 }
 
 func (q *Queries) ListDocuments(ctx context.Context, arg ListDocumentsParams) ([]ListDocumentsRow, error) {
-	rows, err := q.db.Query(ctx, listDocuments, arg.Search, arg.DocumentTypeID)
+	rows, err := q.db.Query(ctx, listDocuments,
+		arg.Search,
+		arg.DocumentTypeID,
+		arg.RowOffset,
+		arg.PageSize,
+	)
 	if err != nil {
 		return nil, err
 	}

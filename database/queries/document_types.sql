@@ -8,7 +8,19 @@ WHERE deleted_at IS NULL
       OR name ILIKE '%' || sqlc.arg(search)::text || '%'
       OR COALESCE(description, '') ILIKE '%' || sqlc.arg(search)::text || '%'
   )
-ORDER BY name ASC, id ASC;
+ORDER BY name ASC, id ASC
+LIMIT NULLIF(sqlc.arg(page_size)::int, 0)
+OFFSET sqlc.arg(row_offset)::int;
+
+-- name: CountDocumentTypes :one
+SELECT COUNT(*)::bigint
+FROM document_types
+WHERE deleted_at IS NULL
+  AND (
+      sqlc.arg(search)::text = ''
+      OR name ILIKE '%' || sqlc.arg(search)::text || '%'
+      OR COALESCE(description, '') ILIKE '%' || sqlc.arg(search)::text || '%'
+  );
 
 -- name: CreateDocumentType :one
 INSERT INTO document_types (name, description)

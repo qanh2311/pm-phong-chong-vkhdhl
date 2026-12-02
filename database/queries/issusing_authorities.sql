@@ -20,13 +20,40 @@ LEFT JOIN country c
    AND c.deleted_at IS NULL
 WHERE ia.deleted_at IS NULL
   AND (
+      sqlc.arg(status)::text = 'all'
+      OR (sqlc.arg(status)::text = 'active' AND ia.is_active = TRUE)
+      OR (sqlc.arg(status)::text = 'inactive' AND ia.is_active = FALSE)
+  )
+  AND (
       sqlc.arg(search)::text = ''
       OR ia.code ILIKE '%' || sqlc.arg(search)::text || '%'
       OR ia.name ILIKE '%' || sqlc.arg(search)::text || '%'
       OR COALESCE(ia.description, '') ILIKE '%' || sqlc.arg(search)::text || '%'
       OR COALESCE(c.name, '') ILIKE '%' || sqlc.arg(search)::text || '%'
   )
-ORDER BY ia.name ASC, ia.id ASC;
+ORDER BY ia.name ASC, ia.id ASC
+LIMIT NULLIF(sqlc.arg(page_size)::int, 0)
+OFFSET sqlc.arg(row_offset)::int;
+
+-- name: CountIssuingAuthorities :one
+SELECT COUNT(*)::bigint
+FROM issuing_authority ia
+LEFT JOIN country c
+    ON c.id = ia.country_id
+   AND c.deleted_at IS NULL
+WHERE ia.deleted_at IS NULL
+  AND (
+      sqlc.arg(status)::text = 'all'
+      OR (sqlc.arg(status)::text = 'active' AND ia.is_active = TRUE)
+      OR (sqlc.arg(status)::text = 'inactive' AND ia.is_active = FALSE)
+  )
+  AND (
+      sqlc.arg(search)::text = ''
+      OR ia.code ILIKE '%' || sqlc.arg(search)::text || '%'
+      OR ia.name ILIKE '%' || sqlc.arg(search)::text || '%'
+      OR COALESCE(ia.description, '') ILIKE '%' || sqlc.arg(search)::text || '%'
+      OR COALESCE(c.name, '') ILIKE '%' || sqlc.arg(search)::text || '%'
+  );
 
 
 -- name: GetIssuingAuthority :one

@@ -63,12 +63,16 @@ func (repo *CountryRepository) List(
 	ctx context.Context,
 	search string,
 	status string,
+	pageSize int32,
+	offset int32,
 ) ([]models.CountryResponse, error) {
 	rows, err := repo.queries.ListCountries(
 		ctx,
 		db.ListCountriesParams{
-			Search: search,
-			Status: status,
+			Search:    search,
+			Status:    status,
+			PageSize:  pageSize,
+			RowOffset: offset,
 		},
 	)
 
@@ -90,6 +94,10 @@ func (repo *CountryRepository) List(
 	}
 
 	return result, nil
+}
+
+func (repo *CountryRepository) Count(ctx context.Context, search, status string) (int64, error) {
+	return repo.queries.CountCountries(ctx, db.CountCountriesParams{Search: search, Status: status})
 }
 
 // GET: Lấy chi tiết quốc gia theo ID.

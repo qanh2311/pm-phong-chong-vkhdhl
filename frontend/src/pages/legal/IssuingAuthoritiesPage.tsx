@@ -3,6 +3,8 @@ import type { FormEvent } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { apiErrorMessage } from "../../apiError";
 import { apiFetch } from "../../apiFetch";
+import { isPaginatedResult } from "../../apiPagination";
+import PaginationControls from "../../components/common/PaginationControls";
 
 type IssuingAuthority = {
   id: number;
@@ -91,6 +93,10 @@ export default function IssuingAuthoritiesPage() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [totalRecords, setTotalRecords] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
   const [error, setError] = useState("");
   const [countriesError, setCountriesError] = useState("");
   const [notice, setNotice] = useState("");
@@ -132,6 +138,9 @@ export default function IssuingAuthoritiesPage() {
         const params = new URLSearchParams();
         const keyword = search.trim();
         if (keyword) params.set("q", keyword);
+        params.set("status", status);
+        params.set("page", String(page));
+        params.set("page_size", String(pageSize));
 
         const query = params.toString();
         const response = await apiFetch(
@@ -149,11 +158,15 @@ export default function IssuingAuthoritiesPage() {
         }
 
         const data: unknown = await response.json();
-        if (!Array.isArray(data) || !data.every(isAuthority)) {
+        if (!isPaginatedResult(data, isAuthority)) {
           throw new Error("Dữ liệu danh sách cơ quan ban hành không hợp lệ");
         }
 
-        if (!controller.signal.aborted) setItems(data);
+        if (!controller.signal.aborted) {
+          setItems(data.data);
+          setTotalRecords(data.pagination.total_records);
+          setTotalPages(data.pagination.total_pages);
+        }
       } catch (err) {
         if (!controller.signal.aborted) {
           setError(err instanceof Error ? err.message : "Có lỗi xảy ra");
@@ -168,7 +181,7 @@ export default function IssuingAuthoritiesPage() {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [refreshKey, search]);
+  }, [refreshKey, search, status, page, pageSize]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -178,7 +191,7 @@ export default function IssuingAuthoritiesPage() {
       setCountriesError("");
 
       try {
-        const response = await apiFetch("/api/countries?status=active", {
+        const response = await apiFetch("/api/countries?status=active&reference=true", {
           signal: controller.signal,
         });
         if (!response.ok) {
@@ -276,13 +289,7 @@ export default function IssuingAuthoritiesPage() {
     }
   }, [isCreateRoute, isEditRoute, location.pathname, routeAuthority]);
 
-  const filteredItems = items
-    .filter((item) => {
-      if (status === "active") return item.is_active;
-      if (status === "inactive") return !item.is_active;
-      return true;
-    })
-    .sort((a, b) => a.id - b.id);
+  const filteredItems = items;
 
   function openCreate() {
     navigate("/issuing-authorities/new");
@@ -544,7 +551,10 @@ export default function IssuingAuthoritiesPage() {
                 type="search"
                 value={search}
                 placeholder="Mã, tên cơ quan hoặc quốc gia..."
-                onChange={(event) => setSearch(event.target.value)}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  setPage(1);
+                }}
               />
             </label>
 
@@ -553,9 +563,10 @@ export default function IssuingAuthoritiesPage() {
               <select
                 id="issuing-authority-status"
                 value={status}
-                onChange={(event) =>
-                  setStatus(event.target.value as StatusFilter)
-                }
+                onChange={(event) => {
+                  setStatus(event.target.value as StatusFilter);
+                  setPage(1);
+                }}
               >
                 <option value="all">Tất cả</option>
                 <option value="active">Đang hoạt động</option>
@@ -569,6 +580,7 @@ export default function IssuingAuthoritiesPage() {
               onClick={() => {
                 setSearch("");
                 setStatus("all");
+                setPage(1);
               }}
             >
               Xóa bộ lọc
@@ -582,7 +594,7 @@ export default function IssuingAuthoritiesPage() {
               <>
                 <p className="record-count">
                   Hiển thị <strong>{filteredItems.length}</strong> /{" "}
-                  {items.length} cơ quan ban hành
+                  {totalRecords} cơ quan ban hành
                 </p>
                 <div className="table-scroll">
                   <table className="document-types-table">
@@ -600,7 +612,7 @@ export default function IssuingAuthoritiesPage() {
                     <tbody>
                       {filteredItems.map((item, index) => (
                         <tr key={item.id}>
-                          <td>{index + 1}</td>
+                          <td>{(page - 1) * pageSize + index + 1}</td>
                           <td>
                             <strong>{item.code}</strong>
                           </td>
@@ -658,6 +670,18 @@ export default function IssuingAuthoritiesPage() {
                       : "Chưa có cơ quan ban hành nào."}
                   </p>
                 )}
+                <PaginationControls
+                  page={page}
+                  pageSize={pageSize}
+                  totalRecords={totalRecords}
+                  totalPages={totalPages}
+                  loading={loading}
+                  onPageChange={setPage}
+                  onPageSizeChange={(size) => {
+                    setPageSize(size);
+                    setPage(1);
+                  }}
+                />
               </>
             )
           )}

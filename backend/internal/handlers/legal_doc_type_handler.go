@@ -31,7 +31,15 @@ func (h *LegalDocTypeHandler) List(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	search := strings.TrimSpace(r.URL.Query().Get("q"))
+	search := strings.TrimSpace(searchQuery(r))
+	status := r.URL.Query().Get("status")
+	if status == "" {
+		status = "all"
+	}
+	if status != "all" && status != "active" && status != "inactive" {
+		http.Error(w, "Trạng thái lọc không hợp lệ", http.StatusBadRequest)
+		return
+	}
 
 	if utf8.RuneCountInString(search) > 255 {
 		http.Error(
@@ -42,7 +50,13 @@ func (h *LegalDocTypeHandler) List(
 		return
 	}
 
-	types, err := h.repo.List(r.Context(), search)
+	pagination, err := parsePagination(r)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	limit, offset := pagination.sqlLimitOffset()
+	types, err := h.repo.List(r.Context(), search, status, limit, offset)
 	if err != nil {
 		log.Printf("ListLegalDocTypes: %v", err)
 		http.Error(
@@ -53,9 +67,16 @@ func (h *LegalDocTypeHandler) List(
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-
-	if err := json.NewEncoder(w).Encode(types); err != nil {
+	total := int64(0)
+	if !pagination.reference {
+		total, err = h.repo.Count(r.Context(), search, status)
+		if err != nil {
+			log.Printf("CountLegalDocTypes: %v", err)
+			http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
+			return
+		}
+	}
+	if err := writeListResponse(w, pagination, types, total); err != nil {
 		log.Printf("Encode legal document types: %v", err)
 	}
 }

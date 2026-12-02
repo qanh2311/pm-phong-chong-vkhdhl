@@ -15,12 +15,35 @@ SELECT
 FROM legal_doc_type
 WHERE deleted_at IS NULL
   AND (
+      sqlc.arg(status)::text = 'all'
+      OR (sqlc.arg(status)::text = 'active' AND is_active = TRUE)
+      OR (sqlc.arg(status)::text = 'inactive' AND is_active = FALSE)
+  )
+  AND (
       sqlc.arg(search)::text = ''
       OR code ILIKE '%' || sqlc.arg(search)::text || '%'
       OR name ILIKE '%' || sqlc.arg(search)::text || '%'
       OR COALESCE(description, '') ILIKE '%' || sqlc.arg(search)::text || '%'
   )
-ORDER BY name ASC, id ASC;
+ORDER BY name ASC, id ASC
+LIMIT NULLIF(sqlc.arg(page_size)::int, 0)
+OFFSET sqlc.arg(row_offset)::int;
+
+-- name: CountLegalDocTypes :one
+SELECT COUNT(*)::bigint
+FROM legal_doc_type
+WHERE deleted_at IS NULL
+  AND (
+      sqlc.arg(status)::text = 'all'
+      OR (sqlc.arg(status)::text = 'active' AND is_active = TRUE)
+      OR (sqlc.arg(status)::text = 'inactive' AND is_active = FALSE)
+  )
+  AND (
+      sqlc.arg(search)::text = ''
+      OR code ILIKE '%' || sqlc.arg(search)::text || '%'
+      OR name ILIKE '%' || sqlc.arg(search)::text || '%'
+      OR COALESCE(description, '') ILIKE '%' || sqlc.arg(search)::text || '%'
+  );
 
 
 -- name: GetLegalDocType :one

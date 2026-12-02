@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { apiFetch } from "../../apiFetch";
+import { isPaginatedResult } from "../../apiPagination";
+import PaginationControls from "../../components/common/PaginationControls";
 
 type DocumentType = {
   id: number;
@@ -17,6 +19,10 @@ export default function DocumentTypesPage() {
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [totalRecords, setTotalRecords] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -58,6 +64,8 @@ export default function DocumentTypesPage() {
         const params = new URLSearchParams();
         const query = searchQuery.trim();
         if (query) params.set("q", query);
+        params.set("page", String(page));
+        params.set("page_size", String(pageSize));
         const queryString = params.toString();
         const response = await apiFetch(
           `/api/document-types${queryString ? `?${queryString}` : ""}`,
@@ -74,8 +82,17 @@ export default function DocumentTypesPage() {
           throw new Error(message || "Không thể tải loại tài liệu");
         }
         const data: unknown = await response.json();
-        if (!Array.isArray(data)) throw new Error("Dữ liệu API không hợp lệ");
-        if (!controller.signal.aborted) setItems(data as DocumentType[]);
+        if (!isPaginatedResult(data, (item): item is DocumentType =>
+          typeof item === "object" && item !== null &&
+          "id" in item && typeof item.id === "number" &&
+          "name" in item && typeof item.name === "string" &&
+          "description" in item && (typeof item.description === "string" || item.description === null)
+        )) throw new Error("Dữ liệu API không hợp lệ");
+        if (!controller.signal.aborted) {
+          setItems(data.data);
+          setTotalRecords(data.pagination.total_records);
+          setTotalPages(data.pagination.total_pages);
+        }
       } catch (err) {
         if (!controller.signal.aborted) {
           setError(err instanceof Error ? err.message : "Có lỗi xảy ra");
@@ -89,7 +106,7 @@ export default function DocumentTypesPage() {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [refreshKey, searchQuery]);
+  }, [refreshKey, searchQuery, page, pageSize]);
 
   useEffect(() => {
     if (isCreateRoute) {
@@ -292,7 +309,10 @@ async function deleteType(item: DocumentType) {
             id="document-type-search"
             type="search"
             value={searchQuery}
-            onChange={(event) => setSearchQuery(event.target.value)}
+            onChange={(event) => {
+              setSearchQuery(event.target.value);
+              setPage(1);
+            }}
             placeholder="Nhập tên hoặc mô tả..."
           />
         </label>
@@ -300,7 +320,10 @@ async function deleteType(item: DocumentType) {
           type="button"
           className="refresh-btn secondary-btn"
           disabled={!searchQuery}
-          onClick={() => setSearchQuery("")}
+          onClick={() => {
+            setSearchQuery("");
+            setPage(1);
+          }}
         >
           Xóa tìm kiếm
         </button>
@@ -315,7 +338,7 @@ async function deleteType(item: DocumentType) {
       {!loading && !error && (
         <>
           <p className="record-count">
-            Số loại tài liệu tìm thấy: <strong>{items.length}</strong>
+            Số loại tài liệu tìm thấy: <strong>{totalRecords}</strong>
           </p>
           <div className="table-scroll">
             <table className="document-types-table">
@@ -332,7 +355,7 @@ async function deleteType(item: DocumentType) {
                   .sort((a, b) => b.id - a.id)
                   .map((item, index) => (
                     <tr key={item.id}>
-                      <td>{index + 1}</td>
+                      <td>{(page - 1) * pageSize + index + 1}</td>
                       <td>{item.name}</td>
                       <td>{item.description || "—"}</td>
                       <td>
@@ -370,6 +393,18 @@ async function deleteType(item: DocumentType) {
                 : "Chưa có loại tài liệu nào."}
             </p>
           )}
+          <PaginationControls
+            page={page}
+            pageSize={pageSize}
+            totalRecords={totalRecords}
+            totalPages={totalPages}
+            loading={loading}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
+          />
         </>
       )}
     </section>

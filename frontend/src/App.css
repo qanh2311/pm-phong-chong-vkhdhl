@@ -1528,6 +1528,61 @@ button {
   padding-left: 22px;
 }
 
+.pagination-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.pagination-summary {
+  margin-right: auto;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.pagination-size {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.pagination-size select {
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 1px solid var(--border-input);
+  border-radius: 7px;
+  background: white;
+  color: var(--text-primary);
+}
+
+.pagination-button,
+.pagination-page {
+  min-height: 36px;
+  padding: 7px 12px;
+}
+
+.pagination-pages,
+.pagination-page-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pagination-page.active {
+  background: var(--mil-primary-hover);
+}
+
+@media (max-width: 640px) {
+  .pagination-summary {
+    flex-basis: 100%;
+  }
+}
+
 /* Giữ các cột bảng dễ đọc */
 .document-types-table td {
   overflow-wrap: anywhere;

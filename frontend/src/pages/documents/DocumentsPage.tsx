@@ -3,6 +3,8 @@ import type { FormEvent } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import DocumentDetailPage from "./DocumentDetailPage";
 import { apiFetch } from "../../apiFetch";
+import { isPaginatedResult } from "../../apiPagination";
+import PaginationControls from "../../components/common/PaginationControls";
 
 
 // ==========================================
@@ -62,6 +64,10 @@ export default function DocumentsPage() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedFilterTypeId, setSelectedFilterTypeId] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [totalRecords, setTotalRecords] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
   const [detailVersion, setDetailVersion] = useState(0);
 
   // ==========================================
@@ -140,12 +146,14 @@ export default function DocumentsPage() {
         if (selectedFilterTypeId) {
           params.set("type_id", selectedFilterTypeId);
         }
+        params.set("page", String(page));
+        params.set("page_size", String(pageSize));
         const queryString = params.toString();
         const [documentsResponse, typesResponse] = await Promise.all([
           apiFetch(`/api/documents${queryString ? `?${queryString}` : ""}`, {
             signal: controller.signal,
           }),
-          apiFetch("/api/document-types", { signal: controller.signal }),
+          apiFetch("/api/document-types?reference=true", { signal: controller.signal }),
         ]);
 
         if (!documentsResponse.ok) {
@@ -172,12 +180,23 @@ export default function DocumentsPage() {
           typesResponse.json(),
         ]);
 
-        if (!Array.isArray(documentData) || !Array.isArray(typeData)) {
+        if (
+          !isPaginatedResult(documentData, (item): item is Document =>
+            typeof item === "object" && item !== null &&
+            "id" in item && typeof item.id === "number" &&
+            "document_type_id" in item && typeof item.document_type_id === "number" &&
+            "title" in item && typeof item.title === "string" &&
+            "wmd_type_ids" in item && Array.isArray(item.wmd_type_ids)
+          ) ||
+          !Array.isArray(typeData)
+        ) {
           throw new Error("Dữ liệu API không hợp lệ.");
         }
 
         if (!controller.signal.aborted) {
-          setDocuments(documentData as Document[]);
+          setDocuments(documentData.data);
+          setTotalRecords(documentData.pagination.total_records);
+          setTotalPages(documentData.pagination.total_pages);
           setTypes(typeData as DocumentType[]);
         }
       } catch (err) {
@@ -194,7 +213,7 @@ export default function DocumentsPage() {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [refreshKey, searchQuery, selectedFilterTypeId]);
+  }, [refreshKey, searchQuery, selectedFilterTypeId, page, pageSize]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Pending upload state belongs to the current URL.
@@ -298,7 +317,7 @@ export default function DocumentsPage() {
       setWmdTypesError("");
 
       try {
-        const response = await apiFetch("/api/wmd-types", {
+        const response = await apiFetch("/api/wmd-types?reference=true", {
           signal: controller.signal,
         });
 
@@ -988,7 +1007,10 @@ export default function DocumentsPage() {
             id="document-search"
             type="search"
             value={searchQuery}
-            onChange={(event) => setSearchQuery(event.target.value)}
+            onChange={(event) => {
+              setSearchQuery(event.target.value);
+              setPage(1);
+            }}
             placeholder="Nhập tiêu đề hoặc mô tả..."
           />
         </label>
@@ -997,7 +1019,10 @@ export default function DocumentsPage() {
           <select
             id="document-type-filter"
             value={selectedFilterTypeId}
-            onChange={(event) => setSelectedFilterTypeId(event.target.value)}
+            onChange={(event) => {
+              setSelectedFilterTypeId(event.target.value);
+              setPage(1);
+            }}
           >
             <option value="">Tất cả loại tài liệu</option>
             {types.map((item) => (
@@ -1014,6 +1039,7 @@ export default function DocumentsPage() {
           onClick={() => {
             setSearchQuery("");
             setSelectedFilterTypeId("");
+            setPage(1);
           }}
         >
           Xóa bộ lọc
@@ -1034,7 +1060,7 @@ export default function DocumentsPage() {
             </p>
           )}
           <p className="record-count">
-            Số tài liệu tìm thấy: <strong>{documents.length}</strong>
+            Số tài liệu tìm thấy: <strong>{totalRecords}</strong>
           </p>
           <div className="table-scroll">
             <table className="document-types-table">
@@ -1052,7 +1078,7 @@ export default function DocumentsPage() {
                   .sort((a, b) => b.id - a.id)
                   .map((item, index) => (
                     <tr key={item.id}>
-                      <td>{index + 1}</td>
+                      <td>{(page - 1) * pageSize + index + 1}</td>
                       <td>{item.title}</td>
                       <td>{typeName(item.document_type_id)}</td>
                       <td>{item.description || "—"}</td>
@@ -1102,6 +1128,18 @@ export default function DocumentsPage() {
                 : "Chưa có tài liệu nào."}
             </p>
           )}
+          <PaginationControls
+            page={page}
+            pageSize={pageSize}
+            totalRecords={totalRecords}
+            totalPages={totalPages}
+            loading={loading}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
+          />
         </>
       )}
     </section>

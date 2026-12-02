@@ -11,6 +11,73 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countLegalDocuments = `-- name: CountLegalDocuments :one
+SELECT COUNT(*)::bigint
+FROM legal_document ld
+JOIN legal_doc_type ldt
+    ON ldt.id = ld.legal_doc_type_id
+   AND ldt.deleted_at IS NULL
+LEFT JOIN issuing_authority ia
+    ON ia.id = ld.issuing_authority_id
+   AND ia.deleted_at IS NULL
+LEFT JOIN country c
+    ON c.id = ld.country_id
+   AND c.deleted_at IS NULL
+WHERE ld.deleted_at IS NULL
+  AND (
+      $1::text = ''
+      OR COALESCE(ld.document_number, '') ILIKE '%' || $1::text || '%'
+      OR ld.title ILIKE '%' || $1::text || '%'
+      OR COALESCE(ld.summary, '') ILIKE '%' || $1::text || '%'
+      OR ldt.name ILIKE '%' || $1::text || '%'
+      OR COALESCE(ia.name, '') ILIKE '%' || $1::text || '%'
+      OR COALESCE(c.name, '') ILIKE '%' || $1::text || '%'
+  )
+  AND (
+      $2::text = 'all'
+      OR ld.scope = $2::text
+  )
+  AND (
+      $3::text = 'all'
+      OR ld.status = $3::text
+  )
+  AND (
+      $4::bigint = 0
+      OR ld.legal_doc_type_id = $4::bigint
+  )
+  AND (
+      $5::bigint = 0
+      OR ld.issuing_authority_id = $5::bigint
+  )
+  AND (
+      $6::bigint = 0
+      OR ld.country_id = $6::bigint
+  )
+`
+
+type CountLegalDocumentsParams struct {
+	Search             string `json:"search"`
+	Scope              string `json:"scope"`
+	Status             string `json:"status"`
+	LegalDocTypeID     int64  `json:"legal_doc_type_id"`
+	IssuingAuthorityID int64  `json:"issuing_authority_id"`
+	CountryID          int64  `json:"country_id"`
+}
+
+func (q *Queries) CountLegalDocuments(ctx context.Context, arg CountLegalDocumentsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countLegalDocuments,
+		arg.Search,
+		arg.Scope,
+		arg.Status,
+		arg.LegalDocTypeID,
+		arg.IssuingAuthorityID,
+		arg.CountryID,
+	)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createLegalDocument = `-- name: CreateLegalDocument :one
 INSERT INTO legal_document (
     scope,
@@ -232,6 +299,8 @@ WHERE ld.deleted_at IS NULL
       OR ld.country_id = $6::bigint
   )
 ORDER BY ld.issued_date DESC NULLS LAST, ld.id DESC
+LIMIT NULLIF($8::int, 0)
+OFFSET $7::int
 `
 
 type ListLegalDocumentsParams struct {
@@ -241,6 +310,8 @@ type ListLegalDocumentsParams struct {
 	LegalDocTypeID     int64  `json:"legal_doc_type_id"`
 	IssuingAuthorityID int64  `json:"issuing_authority_id"`
 	CountryID          int64  `json:"country_id"`
+	RowOffset          int32  `json:"row_offset"`
+	PageSize           int32  `json:"page_size"`
 }
 
 type ListLegalDocumentsRow struct {
@@ -275,6 +346,8 @@ func (q *Queries) ListLegalDocuments(ctx context.Context, arg ListLegalDocuments
 		arg.LegalDocTypeID,
 		arg.IssuingAuthorityID,
 		arg.CountryID,
+		arg.RowOffset,
+		arg.PageSize,
 	)
 	if err != nil {
 		return nil, err

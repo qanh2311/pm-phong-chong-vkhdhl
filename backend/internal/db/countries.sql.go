@@ -11,6 +11,35 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countCountries = `-- name: CountCountries :one
+SELECT COUNT(*)::bigint
+FROM country c
+WHERE c.deleted_at IS NULL
+  AND (
+      $1::text = ''
+      OR c.code ILIKE '%' || $1::text || '%'
+      OR c.name ILIKE '%' || $1::text || '%'
+      OR COALESCE(c.name_en, '') ILIKE '%' || $1::text || '%'
+  )
+  AND (
+      $2::text = 'all'
+      OR ($2::text = 'active' AND c.is_active = TRUE)
+      OR ($2::text = 'inactive' AND c.is_active = FALSE)
+  )
+`
+
+type CountCountriesParams struct {
+	Search string `json:"search"`
+	Status string `json:"status"`
+}
+
+func (q *Queries) CountCountries(ctx context.Context, arg CountCountriesParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countCountries, arg.Search, arg.Status)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countCountryReferences = `-- name: CountCountryReferences :one
 SELECT (
     (
@@ -219,11 +248,15 @@ WHERE c.deleted_at IS NULL
       )
   )
 ORDER BY c.id DESC
+LIMIT NULLIF($4::int, 0)
+OFFSET $3::int
 `
 
 type ListCountriesParams struct {
-	Search string `json:"search"`
-	Status string `json:"status"`
+	Search    string `json:"search"`
+	Status    string `json:"status"`
+	RowOffset int32  `json:"row_offset"`
+	PageSize  int32  `json:"page_size"`
 }
 
 type ListCountriesRow struct {
@@ -236,7 +269,12 @@ type ListCountriesRow struct {
 }
 
 func (q *Queries) ListCountries(ctx context.Context, arg ListCountriesParams) ([]ListCountriesRow, error) {
-	rows, err := q.db.Query(ctx, listCountries, arg.Search, arg.Status)
+	rows, err := q.db.Query(ctx, listCountries,
+		arg.Search,
+		arg.Status,
+		arg.RowOffset,
+		arg.PageSize,
+	)
 	if err != nil {
 		return nil, err
 	}

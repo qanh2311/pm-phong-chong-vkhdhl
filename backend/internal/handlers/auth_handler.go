@@ -2,16 +2,16 @@ package handlers
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
-	"net/http"
-	"strings"
-	"time"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
+	"errors"
 	"example.com/pm-phong-chong-vkhdhl/backend/internal/models"
 	"example.com/pm-phong-chong-vkhdhl/backend/internal/repositories"
 	"github.com/jackc/pgx/v5"
+	"net/http"
+	"strings"
+	"time"
 )
 
 // Errors
@@ -21,26 +21,26 @@ var ErrInvalidLogin = errors.New(
 
 // Handler
 type AuthHandler struct {
-	repo 		*repositories.UserRepository
+	repo        *repositories.UserRepository
 	sessionRepo *repositories.UserSessionRepository
-	jwtKey		[]byte
+	jwtKey      []byte
 }
 
 // Constructor
 func NewAuthHandler(
-	userRepo 		*repositories.UserRepository,
+	userRepo *repositories.UserRepository,
 	sessionRepo *repositories.UserSessionRepository,
-	jwtKey	[]byte,
+	jwtKey []byte,
 ) *AuthHandler {
 	return &AuthHandler{
-		repo: 	  	 userRepo,
+		repo:        userRepo,
 		sessionRepo: sessionRepo,
-		jwtKey:		append([]byte(nil), jwtKey...),
+		jwtKey:      append([]byte(nil), jwtKey...),
 	}
 }
 
 // Xác minh thông tin đăng nhập
-func(h *AuthHandler) authenticate(
+func (h *AuthHandler) authenticate(
 	ctx context.Context,
 	input models.LoginRequest,
 ) (models.LoginUser, error) {
@@ -48,7 +48,7 @@ func(h *AuthHandler) authenticate(
 	username := strings.TrimSpace(input.Username)
 
 	if username == "" || input.Password == "" {
-		return  models.LoginUser{}, ErrInvalidLogin
+		return models.LoginUser{}, ErrInvalidLogin
 	}
 
 	// 2. tìm tài khoản
@@ -75,7 +75,6 @@ func(h *AuthHandler) authenticate(
 	// 5. Xác minh thành công
 	return user, nil
 }
-
 
 // Tạo phiên đăng nhập
 func (h *AuthHandler) createSession(
@@ -176,7 +175,6 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-
 func (h *AuthHandler) Refresh(
 	w http.ResponseWriter,
 	r *http.Request,
@@ -255,7 +253,6 @@ func (h *AuthHandler) Refresh(
 	})
 }
 
-
 func (h *AuthHandler) Logout(
 	w http.ResponseWriter,
 	r *http.Request,
@@ -305,4 +302,3 @@ func (h *AuthHandler) Logout(
 	// 6. Đăng xuất thành công.
 	w.WriteHeader(http.StatusNoContent)
 }
-

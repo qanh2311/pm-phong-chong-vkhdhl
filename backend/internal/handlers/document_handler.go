@@ -39,7 +39,7 @@ func (h *DocumentHandler) List(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	search := strings.TrimSpace(r.URL.Query().Get("q"))
+	search := strings.TrimSpace(searchQuery(r))
 	if utf8.RuneCountInString(search) > 255 {
 		http.Error(
 			w,
@@ -59,7 +59,13 @@ func (h *DocumentHandler) List(
 		documentTypeID = parsedID
 	}
 
-	documents, err := h.repo.List(r.Context(), search, documentTypeID)
+	pagination, err := parsePagination(r)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	limit, offset := pagination.sqlLimitOffset()
+	documents, err := h.repo.List(r.Context(), search, documentTypeID, limit, offset)
 
 	if err != nil {
 		log.Printf("ListDocuments: %v", err)
@@ -72,9 +78,16 @@ func (h *DocumentHandler) List(
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-
-	if err := json.NewEncoder(w).Encode(documents); err != nil {
+	total := int64(0)
+	if !pagination.reference {
+		total, err = h.repo.Count(r.Context(), search, documentTypeID)
+		if err != nil {
+			log.Printf("CountDocuments: %v", err)
+			http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
+			return
+		}
+	}
+	if err := writeListResponse(w, pagination, documents, total); err != nil {
 		log.Printf("Encode documents: %v", err)
 	}
 }

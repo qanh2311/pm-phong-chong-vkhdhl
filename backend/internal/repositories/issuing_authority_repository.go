@@ -75,8 +75,13 @@ func toIssuingAuthorityResponse(
 func (repo *IssuingAuthorityRepository) List(
 	ctx context.Context,
 	search string,
+	status string,
+	pageSize int32,
+	offset int32,
 ) ([]models.IssuingAuthorityResponse, error) {
-	rows, err := repo.queries.ListIssuingAuthorities(ctx, search)
+	rows, err := repo.queries.ListIssuingAuthorities(ctx, db.ListIssuingAuthoritiesParams{
+		Search: search, Status: status, PageSize: pageSize, RowOffset: offset,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -96,6 +101,12 @@ func (repo *IssuingAuthorityRepository) List(
 	}
 
 	return result, nil
+}
+
+func (repo *IssuingAuthorityRepository) Count(ctx context.Context, search, status string) (int64, error) {
+	return repo.queries.CountIssuingAuthorities(ctx, db.CountIssuingAuthoritiesParams{
+		Search: search, Status: status,
+	})
 }
 
 // GET: Lấy chi tiết cơ quan ban hành theo ID.

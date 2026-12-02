@@ -3,6 +3,8 @@ import type { FormEvent } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { apiErrorMessage } from "../../apiError";
 import { apiFetch } from "../../apiFetch";
+import { isPaginatedResult } from "../../apiPagination";
+import PaginationControls from "../../components/common/PaginationControls";
 
 // 1. Kiểu dữ liệu API và form.
 type WMDType = {
@@ -74,6 +76,10 @@ export default function WMDTypesPage() {
   const [groups, setGroups] = useState<WMDGroup[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [totalRecords, setTotalRecords] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [filters, setFilters] = useState({
@@ -96,9 +102,16 @@ export default function WMDTypesPage() {
       setLoading(true);
       setError("");
       try {
+        const params = new URLSearchParams({
+          search: filters.search.trim(),
+          group_id: filters.group,
+          status: filters.status,
+          page: String(page),
+          page_size: String(pageSize),
+        });
         const [typesRes, groupsRes] = await Promise.all([
-          apiFetch("/api/wmd-types", { signal: controller.signal }),
-          apiFetch("/api/wmd-groups", { signal: controller.signal }),
+          apiFetch(`/api/wmd-types?${params}`, { signal: controller.signal }),
+          apiFetch("/api/wmd-groups?reference=true", { signal: controller.signal }),
         ]);
         if (!typesRes.ok) {
           const message =
@@ -119,15 +132,25 @@ export default function WMDTypesPage() {
         const types: unknown = await typesRes.json();
         const groupList: unknown = await groupsRes.json();
         if (
-          !Array.isArray(types) ||
+          !isPaginatedResult(types, (item): item is WMDType =>
+            typeof item === "object" && item !== null &&
+            "id" in item && typeof item.id === "number" &&
+            "group_id" in item && typeof item.group_id === "number" &&
+            "group_name" in item && typeof item.group_name === "string" &&
+            "code" in item && typeof item.code === "string" &&
+            "name" in item && typeof item.name === "string" &&
+            "is_active" in item && typeof item.is_active === "boolean"
+          ) ||
           !Array.isArray(groupList) ||
           !groupList.every(isWMDGroup)
         ) {
           throw new Error("Dữ liệu API không hợp lệ");
         }
         if (!controller.signal.aborted) {
-          setItems(types as WMDType[]);
+          setItems(types.data);
           setGroups(groupList);
+          setTotalRecords(types.pagination.total_records);
+          setTotalPages(types.pagination.total_pages);
         }
       } catch (err) {
         if (!controller.signal.aborted) {
@@ -139,21 +162,10 @@ export default function WMDTypesPage() {
     }
     void load();
     return () => controller.abort();
-  }, [refreshKey]);
+  }, [refreshKey, filters.search, filters.group, filters.status, page, pageSize]);
 
   // 4. Lọc trên dữ liệu đã tải. STT không phải ID database.
-  const keyword = filters.search.trim().toLowerCase();
-  const filtered = items
-    .filter(
-      (item) =>
-        [item.code, item.name, item.group_name, item.other_names ?? ""].some(
-          (value) => value.toLowerCase().includes(keyword),
-        ) &&
-        (!filters.group || item.group_id === Number(filters.group)) &&
-        (filters.status === "all" ||
-          item.is_active === (filters.status === "active")),
-    )
-    .sort((a, b) => a.id - b.id);
+  const filtered = items;
   const isCreateRoute = location.pathname === "/wmd-types/new";
   const isEditRoute = location.pathname.endsWith("/edit");
   const isDetailRoute =
@@ -330,14 +342,20 @@ export default function WMDTypesPage() {
             type="search"
             value={filters.search}
             placeholder="Mã, tên loại hoặc nhóm..."
-            onChange={(e) => setFilters({ ...filters, search: e.target.value })}
+            onChange={(e) => {
+              setFilters({ ...filters, search: e.target.value });
+              setPage(1);
+            }}
           />
         </label>
         <label className="filter-field">
           Nhóm phân loại
           <select
             value={filters.group}
-            onChange={(e) => setFilters({ ...filters, group: e.target.value })}
+            onChange={(e) => {
+              setFilters({ ...filters, group: e.target.value });
+              setPage(1);
+            }}
           >
             <option value="">Tất cả nhóm</option>
             {groups.map((group) => (
@@ -351,7 +369,10 @@ export default function WMDTypesPage() {
           Trạng thái
           <select
             value={filters.status}
-            onChange={(e) => setFilters({ ...filters, status: e.target.value })}
+            onChange={(e) => {
+              setFilters({ ...filters, status: e.target.value });
+              setPage(1);
+            }}
           >
             <option value="all">Tất cả</option>
             <option value="active">Đang sử dụng</option>
@@ -390,7 +411,7 @@ export default function WMDTypesPage() {
         !error && (
           <>
             <p className="record-count">
-              Hiển thị <strong>{filtered.length}</strong> / {items.length} loại
+              Hiển thị <strong>{filtered.length}</strong> / {totalRecords} loại
             </p>
             <div className="table-scroll responsive-cards">
               <table className="document-types-table">
@@ -408,7 +429,7 @@ export default function WMDTypesPage() {
                 <tbody>
                   {filtered.map((item, index) => (
                     <tr key={item.id}>
-                      <td data-label="STT">{index + 1}</td>
+                      <td data-label="STT">{(page - 1) * pageSize + index + 1}</td>
                       <td data-label="Mã loại">{item.code}</td>
                       <td data-label="Tên loại">{item.name}</td>
                       <td data-label="Nhóm">{item.group_name}</td>
@@ -452,6 +473,18 @@ export default function WMDTypesPage() {
                 </tbody>
               </table>
             </div>
+            <PaginationControls
+              page={page}
+              pageSize={pageSize}
+              totalRecords={totalRecords}
+              totalPages={totalPages}
+              loading={loading}
+              onPageChange={setPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setPage(1);
+              }}
+            />
             {filtered.length === 0 && (
               <p className="empty-message">Không có dữ liệu phù hợp.</p>
             )}

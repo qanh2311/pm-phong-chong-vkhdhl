@@ -25,6 +25,39 @@ func (q *Queries) CountActiveLegalDocumentsByAuthority(ctx context.Context, id p
 	return column_1, err
 }
 
+const countIssuingAuthorities = `-- name: CountIssuingAuthorities :one
+SELECT COUNT(*)::bigint
+FROM issuing_authority ia
+LEFT JOIN country c
+    ON c.id = ia.country_id
+   AND c.deleted_at IS NULL
+WHERE ia.deleted_at IS NULL
+  AND (
+      $1::text = 'all'
+      OR ($1::text = 'active' AND ia.is_active = TRUE)
+      OR ($1::text = 'inactive' AND ia.is_active = FALSE)
+  )
+  AND (
+      $2::text = ''
+      OR ia.code ILIKE '%' || $2::text || '%'
+      OR ia.name ILIKE '%' || $2::text || '%'
+      OR COALESCE(ia.description, '') ILIKE '%' || $2::text || '%'
+      OR COALESCE(c.name, '') ILIKE '%' || $2::text || '%'
+  )
+`
+
+type CountIssuingAuthoritiesParams struct {
+	Status string `json:"status"`
+	Search string `json:"search"`
+}
+
+func (q *Queries) CountIssuingAuthorities(ctx context.Context, arg CountIssuingAuthoritiesParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countIssuingAuthorities, arg.Status, arg.Search)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createIssuingAuthority = `-- name: CreateIssuingAuthority :one
 INSERT INTO issuing_authority (
     country_id,
@@ -173,14 +206,28 @@ LEFT JOIN country c
    AND c.deleted_at IS NULL
 WHERE ia.deleted_at IS NULL
   AND (
-      $1::text = ''
-      OR ia.code ILIKE '%' || $1::text || '%'
-      OR ia.name ILIKE '%' || $1::text || '%'
-      OR COALESCE(ia.description, '') ILIKE '%' || $1::text || '%'
-      OR COALESCE(c.name, '') ILIKE '%' || $1::text || '%'
+      $1::text = 'all'
+      OR ($1::text = 'active' AND ia.is_active = TRUE)
+      OR ($1::text = 'inactive' AND ia.is_active = FALSE)
+  )
+  AND (
+      $2::text = ''
+      OR ia.code ILIKE '%' || $2::text || '%'
+      OR ia.name ILIKE '%' || $2::text || '%'
+      OR COALESCE(ia.description, '') ILIKE '%' || $2::text || '%'
+      OR COALESCE(c.name, '') ILIKE '%' || $2::text || '%'
   )
 ORDER BY ia.name ASC, ia.id ASC
+LIMIT NULLIF($4::int, 0)
+OFFSET $3::int
 `
+
+type ListIssuingAuthoritiesParams struct {
+	Status    string `json:"status"`
+	Search    string `json:"search"`
+	RowOffset int32  `json:"row_offset"`
+	PageSize  int32  `json:"page_size"`
+}
 
 type ListIssuingAuthoritiesRow struct {
 	ID          int64              `json:"id"`
@@ -197,8 +244,13 @@ type ListIssuingAuthoritiesRow struct {
 // ==========================================
 // ISSUING AUTHORITIES
 // ==========================================
-func (q *Queries) ListIssuingAuthorities(ctx context.Context, search string) ([]ListIssuingAuthoritiesRow, error) {
-	rows, err := q.db.Query(ctx, listIssuingAuthorities, search)
+func (q *Queries) ListIssuingAuthorities(ctx context.Context, arg ListIssuingAuthoritiesParams) ([]ListIssuingAuthoritiesRow, error) {
+	rows, err := q.db.Query(ctx, listIssuingAuthorities,
+		arg.Status,
+		arg.Search,
+		arg.RowOffset,
+		arg.PageSize,
+	)
 	if err != nil {
 		return nil, err
 	}

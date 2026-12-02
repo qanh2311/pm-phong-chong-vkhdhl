@@ -67,9 +67,26 @@ func NewDualUseGoodRepository(
 
 func (r *DualUseGoodRepository) List(
 	ctx context.Context,
+	search string,
+	groupID int64,
+	status string,
+	pageSize int32,
+	offset int32,
 ) ([]db.ListDualUseGoodsRow, error) {
+	return r.queries.ListDualUseGoods(ctx, db.ListDualUseGoodsParams{
+		Search: search, GroupID: groupID, Status: status,
+		PageSize: pageSize, RowOffset: offset,
+	})
+}
 
-	return r.queries.ListDualUseGoods(ctx)
+func (r *DualUseGoodRepository) Count(ctx context.Context, search string, groupID int64, status string) (int64, error) {
+	return r.queries.CountDualUseGoods(ctx, db.CountDualUseGoodsParams{
+		Search: search, GroupID: groupID, Status: status,
+	})
+}
+
+func (r *DualUseGoodRepository) CountStatuses(ctx context.Context) (db.CountDualUseGoodStatusesRow, error) {
+	return r.queries.CountDualUseGoodStatuses(ctx)
 }
 
 // ========================================
@@ -78,15 +95,21 @@ func (r *DualUseGoodRepository) List(
 
 func (r *DualUseGoodRepository) ListWithWMDTypes(
 	ctx context.Context,
+	search string,
+	groupID int64,
+	status string,
+	pageSize int32,
+	offset int32,
 ) ([]DualUseGoodWithWMDTypes, error) {
 
-	goods, err := r.List(ctx)
+	goods, err := r.List(ctx, search, groupID, status, pageSize, offset)
 	if err != nil {
 		return nil, err
 	}
 
 	result := make([]DualUseGoodWithWMDTypes, len(goods))
 	byID := make(map[int64]int, len(goods))
+	ids := make([]int64, 0, len(goods))
 
 	// Khởi tạo danh sách hàng hóa
 	for i, good := range goods {
@@ -96,6 +119,10 @@ func (r *DualUseGoodRepository) ListWithWMDTypes(
 		}
 
 		byID[good.ID] = i
+		ids = append(ids, good.ID)
+	}
+	if len(ids) == 0 {
+		return result, nil
 	}
 
 	// Lấy danh sách liên kết
@@ -104,8 +131,9 @@ func (r *DualUseGoodRepository) ListWithWMDTypes(
 			dual_use_good_id,
 			wmd_type_id
 		FROM dual_use_good_wmd_type
+		WHERE dual_use_good_id = ANY($1::BIGINT[])
 		ORDER BY dual_use_good_id, wmd_type_id
-	`)
+	`, ids)
 
 	if err != nil {
 		return nil, err

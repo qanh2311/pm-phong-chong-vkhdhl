@@ -3,6 +3,11 @@ import type { FormEvent } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { apiErrorMessage } from "../../apiError";
 import { apiFetch } from "../../apiFetch";
+import {
+  isPaginatedResult,
+  type PaginatedResult,
+} from "../../apiPagination";
+import PaginationControls from "../../components/common/PaginationControls";
 
 // ========================================
 // 1. TYPES
@@ -21,6 +26,51 @@ type DualUseGood = {
   is_active: boolean;
   wmd_type_ids: number[];
 };
+
+type DualUseGoodStatusCounts = {
+  total: number;
+  active: number;
+  inactive: number;
+};
+
+type DualUseGoodsPage = PaginatedResult<DualUseGood> & {
+  status_counts: DualUseGoodStatusCounts;
+};
+
+function isDualUseGood(value: unknown): value is DualUseGood {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "id" in value &&
+    typeof value.id === "number" &&
+    "group_id" in value &&
+    typeof value.group_id === "number" &&
+    "code" in value &&
+    typeof value.code === "string" &&
+    "name" in value &&
+    typeof value.name === "string" &&
+    "is_active" in value &&
+    typeof value.is_active === "boolean" &&
+    "wmd_type_ids" in value &&
+    Array.isArray(value.wmd_type_ids)
+  );
+}
+
+function isDualUseGoodsPage(value: unknown): value is DualUseGoodsPage {
+  if (!isPaginatedResult(value, isDualUseGood)) return false;
+  if (!("status_counts" in value) || typeof value.status_counts !== "object" || value.status_counts === null) {
+    return false;
+  }
+  const counts = value.status_counts;
+  return (
+    "total" in counts &&
+    Number.isInteger(counts.total) &&
+    "active" in counts &&
+    Number.isInteger(counts.active) &&
+    "inactive" in counts &&
+    Number.isInteger(counts.inactive)
+  );
+}
 
 type WMDType = {
   id: number;
@@ -116,6 +166,15 @@ export default function DualUseGoodsPage() {
   const [error, setError] = useState("");
   const [groupError, setGroupError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [totalRecords, setTotalRecords] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [statusCounts, setStatusCounts] = useState<DualUseGoodStatusCounts>({
+    total: 0,
+    active: 0,
+    inactive: 0,
+  });
 
   // Tìm kiếm và bộ lọc
   const [search, setSearch] = useState("");
@@ -176,7 +235,14 @@ export default function DualUseGoodsPage() {
       setError("");
 
       try {
-        const response = await apiFetch("/api/dual-use-goods", {
+        const params = new URLSearchParams({
+          search: search.trim(),
+          group_id: groupId === "all" ? "" : groupId,
+          status,
+          page: String(page),
+          page_size: String(pageSize),
+        });
+        const response = await apiFetch(`/api/dual-use-goods?${params}`, {
           signal: controller.signal,
         });
 
@@ -186,12 +252,15 @@ export default function DualUseGoodsPage() {
 
         const data: unknown = await response.json();
 
-        if (data !== null && !Array.isArray(data)) {
-          throw new Error("Dữ liệu API không hợp lệ");
+        if (!isDualUseGoodsPage(data)) {
+          throw new Error("Dữ liệu danh sách hàng hóa không hợp lệ");
         }
 
         if (!controller.signal.aborted) {
-          setGoods((data ?? []) as DualUseGood[]);
+          setGoods(data.data);
+          setTotalRecords(data.pagination.total_records);
+          setTotalPages(data.pagination.total_pages);
+          setStatusCounts(data.status_counts);
         }
       } catch (err) {
         if (!controller.signal.aborted) {
@@ -207,7 +276,7 @@ export default function DualUseGoodsPage() {
     void loadGoods();
 
     return () => controller.abort();
-  }, [refreshKey]);
+  }, [refreshKey, search, groupId, status, page, pageSize]);
 
   useEffect(() => {
     if (isCreateRoute) {
@@ -247,7 +316,7 @@ export default function DualUseGoodsPage() {
       setWMDTypesError("");
 
       try {
-        const response = await apiFetch("/api/wmd-types", {
+        const response = await apiFetch("/api/wmd-types?reference=true", {
           signal: controller.signal,
         });
 
@@ -294,7 +363,7 @@ export default function DualUseGoodsPage() {
       setGroupError("");
 
       try {
-        const response = await apiFetch("/api/dual-use-groups", {
+        const response = await apiFetch("/api/dual-use-groups?reference=true", {
           signal: controller.signal,
         });
 
@@ -328,33 +397,16 @@ export default function DualUseGoodsPage() {
   // 5. THỐNG KÊ
   // ========================================
 
-  const total = goods.length;
-
-  const active = goods.filter((item) => item.is_active).length;
-
-  const inactive = total - active;
+  const total = totalRecords;
+  const overallTotal = statusCounts.total;
+  const active = statusCounts.active;
+  const inactive = statusCounts.inactive;
 
   // ========================================
   // 6. TÌM KIẾM VÀ LỌC
   // ========================================
 
-  const keyword = search.trim().toLowerCase();
-
-  const filtered = goods.filter((item) => {
-    const matchSearch = [
-      item.code,
-      item.name,
-      item.other_names ?? "",
-      item.hs_code ?? "",
-    ].some((value) => value.toLowerCase().includes(keyword));
-
-    const matchStatus =
-      status === "all" || item.is_active === (status === "active");
-
-    const matchGroup = groupId === "all" || item.group_id === Number(groupId);
-
-    return matchSearch && matchStatus && matchGroup;
-  });
+  const filtered = goods;
   const currentGood = formMode === "edit" ? routeGood : undefined;
   const formGroups = [
     ...groups.filter(
@@ -610,7 +662,7 @@ export default function DualUseGoodsPage() {
       <div className="goods-stats">
         <div className="goods-stat-card">
           <span>Tổng hàng hóa</span>
-          <strong>{total}</strong>
+          <strong>{overallTotal}</strong>
         </div>
 
         <div className="goods-stat-card">
@@ -632,13 +684,19 @@ export default function DualUseGoodsPage() {
             type="search"
             placeholder="Mã, tên hàng hóa, mã HS..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
           />
         </label>
 
         <label className="filter-field">
           Nhóm hàng hóa
-          <select value={groupId} onChange={(e) => setGroupId(e.target.value)}>
+          <select value={groupId} onChange={(e) => {
+            setGroupId(e.target.value);
+            setPage(1);
+          }}>
             <option value="all">Tất cả nhóm</option>
 
             {groups.map((group) => (
@@ -652,7 +710,10 @@ export default function DualUseGoodsPage() {
 
         <label className="filter-field">
           Trạng thái
-          <select value={status} onChange={(e) => setStatus(e.target.value)}>
+          <select value={status} onChange={(e) => {
+            setStatus(e.target.value);
+            setPage(1);
+          }}>
             <option value="all">Tất cả</option>
             <option value="active">Đang sử dụng</option>
             <option value="inactive">Ngừng sử dụng</option>
@@ -715,7 +776,7 @@ export default function DualUseGoodsPage() {
                 <tbody>
                   {filtered.map((item, index) => (
                     <tr key={item.id}>
-                      <td data-label="STT">{index + 1}</td>
+                      <td data-label="STT">{(page - 1) * pageSize + index + 1}</td>
                       <td data-label="Mã hàng hóa">{item.code}</td>
                       <td data-label="Tên hàng hóa">{item.name}</td>
 
@@ -778,6 +839,18 @@ export default function DualUseGoodsPage() {
             {filtered.length === 0 && (
               <p className="empty-message">Không tìm thấy hàng hóa phù hợp.</p>
             )}
+            <PaginationControls
+              page={page}
+              pageSize={pageSize}
+              totalRecords={totalRecords}
+              totalPages={totalPages}
+              loading={loading}
+              onPageChange={setPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setPage(1);
+              }}
+            />
           </>
         )
       )}

@@ -30,8 +30,22 @@ func NewWMDTypeRepository(
 // 3. Lấy danh sách loại VKHDHL từ database.
 func (repo *WMDTypeRepository) List(
 	ctx context.Context,
+	search string,
+	groupID int64,
+	status string,
+	pageSize int32,
+	offset int32,
 ) ([]db.ListWMDTypesRow, error) {
-	return repo.queries.ListWMDTypes(ctx)
+	return repo.queries.ListWMDTypes(ctx, db.ListWMDTypesParams{
+		Search: search, GroupID: groupID, Status: status,
+		PageSize: pageSize, RowOffset: offset,
+	})
+}
+
+func (repo *WMDTypeRepository) Count(ctx context.Context, search string, groupID int64, status string) (int64, error) {
+	return repo.queries.CountWMDTypes(ctx, db.CountWMDTypesParams{
+		Search: search, GroupID: groupID, Status: status,
+	})
 }
 
 // ==========================================

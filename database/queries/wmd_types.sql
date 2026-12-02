@@ -21,7 +21,47 @@ FROM wmd_type AS wt
 JOIN wmd_group AS wg
     ON wt.group_id = wg.id
 WHERE wt.deleted_at IS NULL
-ORDER BY wt.id ASC;
+  AND (
+      sqlc.arg(search)::text = ''
+      OR wt.code ILIKE '%' || sqlc.arg(search)::text || '%'
+      OR wt.name ILIKE '%' || sqlc.arg(search)::text || '%'
+      OR COALESCE(wt.other_names, '') ILIKE '%' || sqlc.arg(search)::text || '%'
+      OR wg.name ILIKE '%' || sqlc.arg(search)::text || '%'
+  )
+  AND (
+      sqlc.arg(group_id)::bigint = 0
+      OR wt.group_id = sqlc.arg(group_id)::bigint
+  )
+  AND (
+      sqlc.arg(status)::text = 'all'
+      OR (sqlc.arg(status)::text = 'active' AND wt.is_active = TRUE)
+      OR (sqlc.arg(status)::text = 'inactive' AND wt.is_active = FALSE)
+  )
+ORDER BY wt.id ASC
+LIMIT NULLIF(sqlc.arg(page_size)::int, 0)
+OFFSET sqlc.arg(row_offset)::int;
+
+-- name: CountWMDTypes :one
+SELECT COUNT(*)::bigint
+FROM wmd_type AS wt
+JOIN wmd_group AS wg ON wt.group_id = wg.id
+WHERE wt.deleted_at IS NULL
+  AND (
+      sqlc.arg(search)::text = ''
+      OR wt.code ILIKE '%' || sqlc.arg(search)::text || '%'
+      OR wt.name ILIKE '%' || sqlc.arg(search)::text || '%'
+      OR COALESCE(wt.other_names, '') ILIKE '%' || sqlc.arg(search)::text || '%'
+      OR wg.name ILIKE '%' || sqlc.arg(search)::text || '%'
+  )
+  AND (
+      sqlc.arg(group_id)::bigint = 0
+      OR wt.group_id = sqlc.arg(group_id)::bigint
+  )
+  AND (
+      sqlc.arg(status)::text = 'all'
+      OR (sqlc.arg(status)::text = 'active' AND wt.is_active = TRUE)
+      OR (sqlc.arg(status)::text = 'inactive' AND wt.is_active = FALSE)
+  );
 
 
 -- ==========================================

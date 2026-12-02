@@ -11,7 +11,7 @@ import (
 
 func TestAccessToken(t *testing.T) {
 	// Khóa mẫu chỉ dùng trong test
-	key := [] byte("test-key-32-bytes-long-for-jwt-12345")
+	key := []byte("test-key-32-bytes-long-for-jwt-12345")
 
 	// 1. Tạp JWT
 	token, err := generateAccessToken(1, 10, key)
@@ -54,13 +54,13 @@ func TestAccessToken(t *testing.T) {
 
 	expiredClaims := models.AccessTokenClaims{
 		SessionID: 10,
-		TokenUse: "access",
+		TokenUse:  "access",
 		RegisteredClaims: jwt.RegisteredClaims{
-			Subject: "1",
-			Issuer: "pm-phong-chong-vkhdhl",
-			Audience: jwt.ClaimStrings{"pm-phong-chong-vkhdhl-api"},
-			IssuedAt: jwt.NewNumericDate(now.Add(-2 * time.Hour)),
-			NotBefore: jwt.NewNumericDate(now.Add(-2 *time.Hour)),
+			Subject:   "1",
+			Issuer:    "pm-phong-chong-vkhdhl",
+			Audience:  jwt.ClaimStrings{"pm-phong-chong-vkhdhl-api"},
+			IssuedAt:  jwt.NewNumericDate(now.Add(-2 * time.Hour)),
+			NotBefore: jwt.NewNumericDate(now.Add(-2 * time.Hour)),
 			ExpiresAt: jwt.NewNumericDate(now.Add(-time.Minute)),
 		},
 	}

@@ -25,6 +25,35 @@ func (q *Queries) CountActiveLegalDocumentsByType(ctx context.Context, id int64)
 	return column_1, err
 }
 
+const countLegalDocTypes = `-- name: CountLegalDocTypes :one
+SELECT COUNT(*)::bigint
+FROM legal_doc_type
+WHERE deleted_at IS NULL
+  AND (
+      $1::text = 'all'
+      OR ($1::text = 'active' AND is_active = TRUE)
+      OR ($1::text = 'inactive' AND is_active = FALSE)
+  )
+  AND (
+      $2::text = ''
+      OR code ILIKE '%' || $2::text || '%'
+      OR name ILIKE '%' || $2::text || '%'
+      OR COALESCE(description, '') ILIKE '%' || $2::text || '%'
+  )
+`
+
+type CountLegalDocTypesParams struct {
+	Status string `json:"status"`
+	Search string `json:"search"`
+}
+
+func (q *Queries) CountLegalDocTypes(ctx context.Context, arg CountLegalDocTypesParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countLegalDocTypes, arg.Status, arg.Search)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createLegalDocType = `-- name: CreateLegalDocType :one
 INSERT INTO legal_doc_type (
     code,
@@ -152,13 +181,27 @@ SELECT
 FROM legal_doc_type
 WHERE deleted_at IS NULL
   AND (
-      $1::text = ''
-      OR code ILIKE '%' || $1::text || '%'
-      OR name ILIKE '%' || $1::text || '%'
-      OR COALESCE(description, '') ILIKE '%' || $1::text || '%'
+      $1::text = 'all'
+      OR ($1::text = 'active' AND is_active = TRUE)
+      OR ($1::text = 'inactive' AND is_active = FALSE)
+  )
+  AND (
+      $2::text = ''
+      OR code ILIKE '%' || $2::text || '%'
+      OR name ILIKE '%' || $2::text || '%'
+      OR COALESCE(description, '') ILIKE '%' || $2::text || '%'
   )
 ORDER BY name ASC, id ASC
+LIMIT NULLIF($4::int, 0)
+OFFSET $3::int
 `
+
+type ListLegalDocTypesParams struct {
+	Status    string `json:"status"`
+	Search    string `json:"search"`
+	RowOffset int32  `json:"row_offset"`
+	PageSize  int32  `json:"page_size"`
+}
 
 type ListLegalDocTypesRow struct {
 	ID          int64              `json:"id"`
@@ -173,8 +216,13 @@ type ListLegalDocTypesRow struct {
 // ==========================================
 // LEGAL DOCUMENT TYPES
 // ==========================================
-func (q *Queries) ListLegalDocTypes(ctx context.Context, search string) ([]ListLegalDocTypesRow, error) {
-	rows, err := q.db.Query(ctx, listLegalDocTypes, search)
+func (q *Queries) ListLegalDocTypes(ctx context.Context, arg ListLegalDocTypesParams) ([]ListLegalDocTypesRow, error) {
+	rows, err := q.db.Query(ctx, listLegalDocTypes,
+		arg.Status,
+		arg.Search,
+		arg.RowOffset,
+		arg.PageSize,
+	)
 	if err != nil {
 		return nil, err
 	}

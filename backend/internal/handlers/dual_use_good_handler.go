@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"example.com/pm-phong-chong-vkhdhl/backend/internal/db"
+	"example.com/pm-phong-chong-vkhdhl/backend/internal/models"
 	"example.com/pm-phong-chong-vkhdhl/backend/internal/repositories"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -51,6 +52,18 @@ type createDualUseGoodRequest struct {
 	WMDTypeIDs     []int64 `json:"wmd_type_ids"`
 }
 
+type dualUseGoodStatusCounts struct {
+	Total    int64 `json:"total"`
+	Active   int64 `json:"active"`
+	Inactive int64 `json:"inactive"`
+}
+
+type dualUseGoodsListResponse struct {
+	Data         []repositories.DualUseGoodWithWMDTypes `json:"data"`
+	Pagination   models.Pagination                      `json:"pagination"`
+	StatusCounts dualUseGoodStatusCounts                `json:"status_counts"`
+}
+
 // ========================================
 // HELPER
 // ========================================
@@ -73,7 +86,31 @@ func (h *DualUseGoodHandler) List(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	items, err := h.repo.ListWithWMDTypes(r.Context())
+	search := strings.TrimSpace(searchQuery(r))
+	if utf8.RuneCountInString(search) > 255 {
+		http.Error(w, "Từ khóa tìm kiếm không được vượt quá 255 ký tự", http.StatusBadRequest)
+		return
+	}
+	groupID, ok := parseOptionalID(r.URL.Query().Get("group_id"))
+	if !ok {
+		http.Error(w, "Nhóm hàng hóa không hợp lệ", http.StatusBadRequest)
+		return
+	}
+	status := r.URL.Query().Get("status")
+	if status == "" {
+		status = "all"
+	}
+	if status != "all" && status != "active" && status != "inactive" {
+		http.Error(w, "Trạng thái lọc không hợp lệ", http.StatusBadRequest)
+		return
+	}
+	pagination, err := parsePagination(r)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	limit, offset := pagination.sqlLimitOffset()
+	items, err := h.repo.ListWithWMDTypes(r.Context(), search, groupID, status, limit, offset)
 
 	if err != nil {
 		log.Printf("ListDualUseGoods: %v", err)
@@ -86,9 +123,41 @@ func (h *DualUseGoodHandler) List(
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
+	total := int64(0)
+	if pagination.reference {
+		if err := writeListResponse(w, pagination, items, total); err != nil {
+			log.Printf("Encode dual-use goods: %v", err)
+		}
+		return
+	}
 
-	if err := json.NewEncoder(w).Encode(items); err != nil {
+	total, err = h.repo.Count(r.Context(), search, groupID, status)
+	if err != nil {
+		log.Printf("CountDualUseGoods: %v", err)
+		http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
+		return
+	}
+	statusCounts, err := h.repo.CountStatuses(r.Context())
+	if err != nil {
+		log.Printf("CountDualUseGoodStatuses: %v", err)
+		http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
+		return
+	}
+
+	totalPages := int64(0)
+	if total > 0 {
+		totalPages = (total + int64(pagination.pageSize) - 1) / int64(pagination.pageSize)
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(dualUseGoodsListResponse{
+		Data:       items,
+		Pagination: models.Pagination{Page: pagination.page, PageSize: pagination.pageSize, TotalRecords: total, TotalPages: totalPages},
+		StatusCounts: dualUseGoodStatusCounts{
+			Total:    statusCounts.ActiveCount + statusCounts.InactiveCount,
+			Active:   statusCounts.ActiveCount,
+			Inactive: statusCounts.InactiveCount,
+		},
+	}); err != nil {
 		log.Printf("Encode dual-use goods: %v", err)
 	}
 }

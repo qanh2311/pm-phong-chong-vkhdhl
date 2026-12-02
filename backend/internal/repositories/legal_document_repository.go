@@ -144,6 +144,8 @@ func (repo *LegalDocumentRepository) List(
 	legalDocTypeID int64,
 	issuingAuthorityID int64,
 	countryID int64,
+	pageSize int32,
+	offset int32,
 ) ([]models.LegalDocumentResponse, error) {
 
 	rows, err := repo.queries.ListLegalDocuments(
@@ -155,6 +157,8 @@ func (repo *LegalDocumentRepository) List(
 			LegalDocTypeID:     legalDocTypeID,
 			IssuingAuthorityID: issuingAuthorityID,
 			CountryID:          countryID,
+			PageSize:           pageSize,
+			RowOffset:          offset,
 		},
 	)
 
@@ -187,6 +191,25 @@ func (repo *LegalDocumentRepository) List(
 	}
 
 	return result, nil
+}
+
+func (repo *LegalDocumentRepository) Count(
+	ctx context.Context,
+	search string,
+	scope string,
+	status string,
+	legalDocTypeID int64,
+	issuingAuthorityID int64,
+	countryID int64,
+) (int64, error) {
+	return repo.queries.CountLegalDocuments(ctx, db.CountLegalDocumentsParams{
+		Search:             search,
+		Scope:              scope,
+		Status:             status,
+		LegalDocTypeID:     legalDocTypeID,
+		IssuingAuthorityID: issuingAuthorityID,
+		CountryID:          countryID,
+	})
 }
 
 // ==========================================

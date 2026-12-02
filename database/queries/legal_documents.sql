@@ -63,7 +63,52 @@ WHERE ld.deleted_at IS NULL
       sqlc.arg(country_id)::bigint = 0
       OR ld.country_id = sqlc.arg(country_id)::bigint
   )
-ORDER BY ld.issued_date DESC NULLS LAST, ld.id DESC;
+ORDER BY ld.issued_date DESC NULLS LAST, ld.id DESC
+LIMIT NULLIF(sqlc.arg(page_size)::int, 0)
+OFFSET sqlc.arg(row_offset)::int;
+
+-- name: CountLegalDocuments :one
+SELECT COUNT(*)::bigint
+FROM legal_document ld
+JOIN legal_doc_type ldt
+    ON ldt.id = ld.legal_doc_type_id
+   AND ldt.deleted_at IS NULL
+LEFT JOIN issuing_authority ia
+    ON ia.id = ld.issuing_authority_id
+   AND ia.deleted_at IS NULL
+LEFT JOIN country c
+    ON c.id = ld.country_id
+   AND c.deleted_at IS NULL
+WHERE ld.deleted_at IS NULL
+  AND (
+      sqlc.arg(search)::text = ''
+      OR COALESCE(ld.document_number, '') ILIKE '%' || sqlc.arg(search)::text || '%'
+      OR ld.title ILIKE '%' || sqlc.arg(search)::text || '%'
+      OR COALESCE(ld.summary, '') ILIKE '%' || sqlc.arg(search)::text || '%'
+      OR ldt.name ILIKE '%' || sqlc.arg(search)::text || '%'
+      OR COALESCE(ia.name, '') ILIKE '%' || sqlc.arg(search)::text || '%'
+      OR COALESCE(c.name, '') ILIKE '%' || sqlc.arg(search)::text || '%'
+  )
+  AND (
+      sqlc.arg(scope)::text = 'all'
+      OR ld.scope = sqlc.arg(scope)::text
+  )
+  AND (
+      sqlc.arg(status)::text = 'all'
+      OR ld.status = sqlc.arg(status)::text
+  )
+  AND (
+      sqlc.arg(legal_doc_type_id)::bigint = 0
+      OR ld.legal_doc_type_id = sqlc.arg(legal_doc_type_id)::bigint
+  )
+  AND (
+      sqlc.arg(issuing_authority_id)::bigint = 0
+      OR ld.issuing_authority_id = sqlc.arg(issuing_authority_id)::bigint
+  )
+  AND (
+      sqlc.arg(country_id)::bigint = 0
+      OR ld.country_id = sqlc.arg(country_id)::bigint
+  );
 
 
 -- name: GetLegalDocumentByID :one

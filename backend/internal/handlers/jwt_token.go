@@ -26,16 +26,16 @@ func generateAccessToken(
 
 	claims := models.AccessTokenClaims{
 		SessionID: sessionID,
-		TokenUse: "access",
+		TokenUse:  "access",
 
 		RegisteredClaims: jwt.RegisteredClaims{
 			Subject: strconv.FormatInt(userID, 10),
-			Issuer: "pm-phong-chong-vkhdhl",
+			Issuer:  "pm-phong-chong-vkhdhl",
 			Audience: jwt.ClaimStrings{
 				"pm-phong-chong-vkhdhl-api",
 			},
 
-			IssuedAt: jwt.NewNumericDate(now),
+			IssuedAt:  jwt.NewNumericDate(now),
 			NotBefore: jwt.NewNumericDate(now),
 			ExpiresAt: jwt.NewNumericDate(
 				now.Add(15 * time.Minute),
@@ -49,7 +49,6 @@ func generateAccessToken(
 	)
 	return token.SignedString(signingKey)
 }
-
 
 // Xác Minh JWT ACCESS TOKEN
 

@@ -3,6 +3,8 @@ import type { FormEvent } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { apiErrorMessage } from "../apiError";
 import { apiFetch } from "../apiFetch";
+import { isPaginatedResult } from "../apiPagination";
+import PaginationControls from "../components/common/PaginationControls";
 
 type Country = {
   id: number;
@@ -29,6 +31,14 @@ const emptyForm: CountryForm = {
   is_active: true,
 };
 
+function isCountry(value: unknown): value is Country {
+  return typeof value === "object" && value !== null &&
+    "id" in value && typeof value.id === "number" &&
+    "code" in value && typeof value.code === "string" &&
+    "name" in value && typeof value.name === "string" &&
+    "is_active" in value && typeof value.is_active === "boolean";
+}
+
 export default function CountriesPage() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -42,6 +52,10 @@ export default function CountriesPage() {
 
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<CountryStatus>("all");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [totalRecords, setTotalRecords] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
 
   const [form, setForm] = useState<CountryForm>(emptyForm);
   const [saving, setSaving] = useState(false);
@@ -90,6 +104,8 @@ export default function CountriesPage() {
         }
 
         params.set("status", status);
+        params.set("page", String(page));
+        params.set("page_size", String(pageSize));
 
         const response = await apiFetch(`/api/countries?${params.toString()}`, {
           signal: controller.signal,
@@ -103,12 +119,14 @@ export default function CountriesPage() {
 
         const data: unknown = await response.json();
 
-        if (!Array.isArray(data)) {
-          throw new Error("Dữ liệu API không hợp lệ");
+        if (!isPaginatedResult(data, isCountry)) {
+          throw new Error("Dữ liệu danh sách quốc gia không hợp lệ");
         }
 
         if (!controller.signal.aborted) {
-          setCountries(data as Country[]);
+          setCountries(data.data);
+          setTotalRecords(data.pagination.total_records);
+          setTotalPages(data.pagination.total_pages);
         }
       } catch (err) {
         if (!controller.signal.aborted) {
@@ -129,7 +147,7 @@ export default function CountriesPage() {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [refreshKey, search, status]);
+  }, [refreshKey, search, status, page, pageSize]);
 
   useEffect(() => {
     if (isCreateRoute) {
@@ -340,7 +358,10 @@ export default function CountriesPage() {
             id="country-search"
             type="search"
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(1);
+            }}
             placeholder="Nhập mã hoặc tên quốc gia..."
           />
         </label>
@@ -350,7 +371,10 @@ export default function CountriesPage() {
           <select
             id="country-status"
             value={status}
-            onChange={(event) => setStatus(event.target.value as CountryStatus)}
+            onChange={(event) => {
+              setStatus(event.target.value as CountryStatus);
+              setPage(1);
+            }}
           >
             <option value="all">Tất cả</option>
             <option value="active">Đang hoạt động</option>
@@ -365,6 +389,7 @@ export default function CountriesPage() {
           onClick={() => {
             setSearch("");
             setStatus("all");
+            setPage(1);
           }}
         >
           Xóa bộ lọc
@@ -382,7 +407,7 @@ export default function CountriesPage() {
       {!loading && !error && (
         <>
           <p className="record-count">
-            Số quốc gia tìm thấy: <strong>{countries.length}</strong>
+            Số quốc gia tìm thấy: <strong>{totalRecords}</strong>
           </p>
 
           <div className="table-scroll responsive-cards">
@@ -404,7 +429,7 @@ export default function CountriesPage() {
 
                   return (
                     <tr key={country.id}>
-                      <td data-label="STT">{index + 1}</td>
+                      <td data-label="STT">{(page - 1) * pageSize + index + 1}</td>
                       <td data-label="Mã quốc gia">
                         <strong>{country.code}</strong>
                       </td>
@@ -466,6 +491,18 @@ export default function CountriesPage() {
                 : "Chưa có quốc gia nào."}
             </p>
           )}
+          <PaginationControls
+            page={page}
+            pageSize={pageSize}
+            totalRecords={totalRecords}
+            totalPages={totalPages}
+            loading={loading}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
+          />
         </>
       )}
 

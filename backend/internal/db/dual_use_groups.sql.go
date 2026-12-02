@@ -26,6 +26,35 @@ func (q *Queries) CountActiveDualUseGoods(ctx context.Context, groupID int64) (i
 	return column_1, err
 }
 
+const countDualUseGroups = `-- name: CountDualUseGroups :one
+SELECT COUNT(*)::bigint
+FROM dual_use_group
+WHERE deleted_at IS NULL
+  AND (
+      $1::text = ''
+      OR code ILIKE '%' || $1::text || '%'
+      OR name ILIKE '%' || $1::text || '%'
+      OR COALESCE(description, '') ILIKE '%' || $1::text || '%'
+  )
+  AND (
+      $2::text = 'all'
+      OR ($2::text = 'active' AND is_active = TRUE)
+      OR ($2::text = 'inactive' AND is_active = FALSE)
+  )
+`
+
+type CountDualUseGroupsParams struct {
+	Search string `json:"search"`
+	Status string `json:"status"`
+}
+
+func (q *Queries) CountDualUseGroups(ctx context.Context, arg CountDualUseGroupsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countDualUseGroups, arg.Search, arg.Status)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createDualUseGroup = `-- name: CreateDualUseGroup :one
 INSERT INTO dual_use_group (
     code, name, description, is_active
@@ -127,11 +156,36 @@ func (q *Queries) GetDualUseGroupForUpdate(ctx context.Context, id int64) (DualU
 const listDualUseGroups = `-- name: ListDualUseGroups :many
 SELECT id, code, name, description, is_active, created_at, updated_at, deleted_at FROM dual_use_group
 WHERE deleted_at IS NULL
+  AND (
+      $1::text = ''
+      OR code ILIKE '%' || $1::text || '%'
+      OR name ILIKE '%' || $1::text || '%'
+      OR COALESCE(description, '') ILIKE '%' || $1::text || '%'
+  )
+  AND (
+      $2::text = 'all'
+      OR ($2::text = 'active' AND is_active = TRUE)
+      OR ($2::text = 'inactive' AND is_active = FALSE)
+  )
 ORDER BY id ASC
+LIMIT NULLIF($4::int, 0)
+OFFSET $3::int
 `
 
-func (q *Queries) ListDualUseGroups(ctx context.Context) ([]DualUseGroup, error) {
-	rows, err := q.db.Query(ctx, listDualUseGroups)
+type ListDualUseGroupsParams struct {
+	Search    string `json:"search"`
+	Status    string `json:"status"`
+	RowOffset int32  `json:"row_offset"`
+	PageSize  int32  `json:"page_size"`
+}
+
+func (q *Queries) ListDualUseGroups(ctx context.Context, arg ListDualUseGroupsParams) ([]DualUseGroup, error) {
+	rows, err := q.db.Query(ctx, listDualUseGroups,
+		arg.Search,
+		arg.Status,
+		arg.RowOffset,
+		arg.PageSize,
+	)
 	if err != nil {
 		return nil, err
 	}
