@@ -246,6 +246,11 @@ const menuSections: MenuSection[] = [
         label: "Cơ quan ban hành",
         icon: FileTextIcon,
       },
+      {
+        id: "legal-documents",
+        label: "Văn bản pháp lý",
+        icon: FolderDocIcon,
+      },
     ],
   },
   {
@@ -289,6 +294,7 @@ export default function Sidebar({
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
     "master-data": true,
     documents: true,
+    legal: true,
     wmd: true,
   });
 

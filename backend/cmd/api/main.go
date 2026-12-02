@@ -113,6 +113,10 @@ legalDocTypeHandler := handlers.NewLegalDocTypeHandler(legalDocTypeRepo)
 issuingAuthorityRepo := repositories.NewIssuingAuthorityRepository(queries, pool)
 issuingAuthorityHandler := handlers.NewIssuingAuthorityHandler(issuingAuthorityRepo)
 
+// 4.10. UC9 - Quản lý văn bản pháp lý
+legalDocumentRepo := repositories.NewLegalDocumentRepository(queries, pool)
+legalDocumentHandler := handlers.NewLegalDocumentHandler(legalDocumentRepo)
+
 
 	// =====================================
 	// 5. KHỞI TẠO HTTP ROUTER
@@ -529,6 +533,49 @@ mux.Handle(
     ),
 )
 
+// =====================================
+// UC9 - QUẢN LÝ VĂN BẢN PHÁP LÝ
+// =====================================
+
+// GET - Danh sách văn bản pháp lý
+mux.Handle(
+    "GET /api/legal-documents",
+    authHandler.RequireAuth(
+        http.HandlerFunc(legalDocumentHandler.List),
+    ),
+)
+
+// GET - Chi tiết văn bản pháp lý
+mux.Handle(
+    "GET /api/legal-documents/{id}",
+    authHandler.RequireAuth(
+        http.HandlerFunc(legalDocumentHandler.Get),
+    ),
+)
+
+// POST - Thêm văn bản pháp lý
+mux.Handle(
+    "POST /api/legal-documents",
+    authHandler.RequireAuth(
+        http.HandlerFunc(legalDocumentHandler.Create),
+    ),
+)
+
+// PUT - Cập nhật văn bản pháp lý
+mux.Handle(
+    "PUT /api/legal-documents/{id}",
+    authHandler.RequireAuth(
+        http.HandlerFunc(legalDocumentHandler.Update),
+    ),
+)
+
+// DELETE - Xóa mềm văn bản pháp lý
+mux.Handle(
+    "DELETE /api/legal-documents/{id}",
+    authHandler.RequireAuth(
+        http.HandlerFunc(legalDocumentHandler.Delete),
+    ),
+)
 	// =====================================
 	// 10. KHỞI ĐỘNG HTTP SERVER
 	// =====================================

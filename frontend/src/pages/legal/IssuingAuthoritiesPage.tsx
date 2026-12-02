@@ -454,24 +454,6 @@ export default function IssuingAuthoritiesPage() {
         </div>
       </div>
 
-      <nav className="types-actions" aria-label="Danh mục văn bản pháp lý">
-        <button
-          type="button"
-          className="refresh-btn secondary-btn"
-          onClick={() => navigate("/legal-doc-types")}
-        >
-          Loại văn bản pháp lý
-        </button>
-        <button
-          type="button"
-          className="refresh-btn"
-          aria-current="page"
-          onClick={() => navigate("/issuing-authorities")}
-        >
-          Cơ quan ban hành
-        </button>
-      </nav>
-
       {notice && (
         <p className="success-message" role="status">
           {notice}

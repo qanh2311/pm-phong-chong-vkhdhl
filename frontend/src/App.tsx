@@ -22,6 +22,7 @@ import DualUseGoodsPage from "./pages/dualUse/DualUseGoodsPage";
 import CountriesPage from "./pages/CountriesPage";
 import LegalDocTypesPage from "./pages/legal/LegalDocTypesPage";
 import IssuingAuthoritiesPage from "./pages/legal/IssuingAuthoritiesPage";
+import LegalDocumentsPage from "./pages/legal/LegalDocumentsPage";
 
 import LoginPage, { type LoginUser } from "./pages/LoginPage";
 
@@ -38,6 +39,7 @@ const pageRoutes: Record<string, string> = {
   countries: "/countries",
   "legal-doc-types": "/legal-doc-types",
   "issuing-authorities": "/issuing-authorities",
+  "legal-documents": "/legal-documents",
 };
 
 const pageTitles: Record<string, string> = {
@@ -51,6 +53,7 @@ const pageTitles: Record<string, string> = {
   countries: "Quản lý quốc gia",
   "legal-doc-types": "Loại văn bản pháp lý",
   "issuing-authorities": "Cơ quan ban hành",
+  "legal-documents": "Quản lý văn bản pháp lý",
 };
 
 function readStoredUser(): LoginUser | null {
@@ -242,6 +245,14 @@ function App() {
           <Route
             path="issuing-authorities/:id/edit"
             element={<IssuingAuthoritiesPage />}
+          />
+
+          <Route path="legal-documents" element={<LegalDocumentsPage />} />
+          <Route path="legal-documents/new" element={<LegalDocumentsPage />} />
+          <Route path="legal-documents/:id" element={<LegalDocumentsPage />} />
+          <Route
+            path="legal-documents/:id/edit"
+            element={<LegalDocumentsPage />}
           />
 
           {/* 404 */}
