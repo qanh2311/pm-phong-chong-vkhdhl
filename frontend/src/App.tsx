@@ -254,6 +254,10 @@ function App() {
             path="legal-documents/:id/edit"
             element={<LegalDocumentsPage />}
           />
+          <Route
+            path="legal-documents/:id/files/new"
+            element={<LegalDocumentsPage />}
+          />
 
           {/* 404 */}
           <Route

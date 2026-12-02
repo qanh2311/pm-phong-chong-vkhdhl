@@ -5,6 +5,7 @@ import { apiErrorMessage } from "../../apiError";
 import { apiFetch } from "../../apiFetch";
 import { isPaginatedResult } from "../../apiPagination";
 import PaginationControls from "../../components/common/PaginationControls";
+import LegalDocumentFiles from "./components/LegalDocumentFiles";
 
 type LegalDocument = {
   id: number;
@@ -60,6 +61,16 @@ const emptyForm: DocumentForm = {
   expiry_date: "",
   status: "effective",
 };
+
+const MAX_LEGAL_FILE_SIZE = 10 * 1024 * 1024;
+const ALLOWED_LEGAL_FILE_EXTENSIONS = [
+  ".pdf",
+  ".docx",
+  ".xlsx",
+  ".png",
+  ".jpg",
+  ".jpeg",
+];
 
 const scopeLabels: Record<LegalDocument["scope"], string> = {
   domestic: "Trong nước",
@@ -128,6 +139,11 @@ export default function LegalDocumentsPage() {
   const [detailError, setDetailError] = useState("");
 
   const [form, setForm] = useState<DocumentForm>(emptyForm);
+  const [filesToUpload, setFilesToUpload] = useState<File[]>([]);
+  const [metadataSaved, setMetadataSaved] = useState(false);
+  const [metadataDocumentId, setMetadataDocumentId] = useState<number | null>(
+    null,
+  );
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
   const [deletingId, setDeletingId] = useState<number | null>(null);
@@ -144,6 +160,7 @@ export default function LegalDocumentsPage() {
   const routeItem =
     isValidRouteId && selectedItem?.id === parsedRouteId ? selectedItem : null;
   const formOpen = isCreateRoute || (isEditRoute && routeItem !== null);
+  const metadataDisabled = saving || metadataSaved;
 
   useEffect(() => {
     if (routeId !== undefined) return;
@@ -281,9 +298,76 @@ export default function LegalDocumentsPage() {
     }
   }, [isCreateRoute, isEditRoute, location.pathname, routeItem]);
 
-  function openCreate() { navigate("/legal-documents/new"); }
+  function openCreate() {
+    setFilesToUpload([]);
+    setMetadataSaved(false);
+    setMetadataDocumentId(null);
+    navigate("/legal-documents/new");
+  }
+
   function openDetail(item: LegalDocument) { navigate(`/legal-documents/${item.id}`); }
-  function openEdit(item: LegalDocument) { navigate(`/legal-documents/${item.id}/edit`); }
+
+  function openEdit(item: LegalDocument) {
+    setFilesToUpload([]);
+    setMetadataSaved(false);
+    setMetadataDocumentId(item.id);
+    navigate(`/legal-documents/${item.id}/edit`);
+  }
+
+  function addFiles(selectedFiles: File[]) {
+    const validFiles: File[] = [];
+    const invalidFiles: string[] = [];
+
+    for (const file of selectedFiles) {
+      const extension = file.name
+        .slice(file.name.lastIndexOf("."))
+        .toLowerCase();
+
+      if (!ALLOWED_LEGAL_FILE_EXTENSIONS.includes(extension)) {
+        invalidFiles.push(`${file.name}: định dạng không được hỗ trợ`);
+      } else if (file.size > MAX_LEGAL_FILE_SIZE) {
+        invalidFiles.push(`${file.name}: vượt quá 10 MB`);
+      } else {
+        validFiles.push(file);
+      }
+    }
+
+    setFilesToUpload((current) => {
+      const result = [...current];
+      for (const file of validFiles) {
+        const alreadyAdded = result.some(
+          (item) =>
+            item.name === file.name &&
+            item.size === file.size &&
+            item.lastModified === file.lastModified,
+        );
+        if (!alreadyAdded) result.push(file);
+      }
+      return result;
+    });
+
+    if (invalidFiles.length > 0) {
+      setFormError(
+        `Không thể thêm file: ${invalidFiles.join("; ")}.`,
+      );
+    }
+  }
+
+  function closeForm() {
+    if (saving) return;
+
+    if (metadataSaved && filesToUpload.length > 0) {
+      const shouldClose = window.confirm(
+        "Thông tin văn bản đã lưu, nhưng còn file chưa tải lên. Đóng form sẽ bỏ qua các file còn lại. Bạn có muốn đóng?",
+      );
+      if (!shouldClose) return;
+    }
+
+    navigate("/legal-documents", { replace: true });
+    setFilesToUpload([]);
+    setMetadataSaved(false);
+    setMetadataDocumentId(null);
+  }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -340,26 +424,92 @@ export default function LegalDocumentsPage() {
       status: form.status,
     };
 
-    const editing = isEditRoute && routeItem !== null;
+    const itemId = routeItem?.id;
+    const editing = isEditRoute && itemId !== undefined;
     setSaving(true);
     try {
-      const response = await apiFetch(
-        editing
-          ? `/api/legal-documents/${routeItem.id}`
-          : "/api/legal-documents",
-        {
-          method: editing ? "PUT" : "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        },
-      );
-      if (!response.ok) {
-        throw new Error(await apiErrorMessage(response, "Không thể lưu văn bản pháp lý"));
+      let documentId = metadataDocumentId ?? itemId ?? null;
+
+      if (!metadataSaved) {
+        const response = await apiFetch(
+          editing
+            ? `/api/legal-documents/${itemId}`
+            : "/api/legal-documents",
+          {
+            method: editing ? "PUT" : "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          },
+        );
+        if (!response.ok) {
+          throw new Error(
+            await apiErrorMessage(response, "Không thể lưu văn bản pháp lý"),
+          );
+        }
+
+        if (editing) {
+          documentId = itemId ?? null;
+        } else {
+          const created: unknown = await response.json();
+          if (!isDocument(created)) {
+            throw new Error("Dữ liệu văn bản vừa tạo không hợp lệ.");
+          }
+          documentId = created.id;
+        }
+
+        if (documentId === null) {
+          throw new Error("Không xác định được ID văn bản để tải file lên.");
+        }
+
+        setMetadataDocumentId(documentId);
+        setMetadataSaved(true);
       }
+
+      if (documentId === null) {
+        throw new Error("Không xác định được ID văn bản để tải file lên.");
+      }
+
+      for (const file of filesToUpload) {
+        const data = new FormData();
+        data.append("file", file);
+
+        let uploadResponse: Response;
+        try {
+          uploadResponse = await apiFetch(
+            `/api/legal-documents/${documentId}/files`,
+            {
+              method: "POST",
+              body: data,
+            },
+          );
+        } catch {
+          throw new Error(
+            `Không xác nhận được kết quả tải file "${file.name}". ` +
+              "Hãy kiểm tra danh sách file trong chi tiết văn bản trước khi thử lại.",
+          );
+        }
+
+        if (!uploadResponse.ok) {
+          throw new Error(
+            await apiErrorMessage(
+              uploadResponse,
+              `Tải file "${file.name}" thất bại.`,
+            ),
+          );
+        }
+
+        setFilesToUpload((current) => current.filter((item) => item !== file));
+      }
+
       navigate("/legal-documents", { replace: true });
-      setNotice(editing
-        ? "Cập nhật văn bản pháp lý thành công."
-        : "Thêm văn bản pháp lý thành công.");
+      setFilesToUpload([]);
+      setMetadataSaved(false);
+      setMetadataDocumentId(null);
+      setNotice(
+        editing
+          ? "Cập nhật văn bản pháp lý thành công."
+          : "Thêm văn bản pháp lý thành công.",
+      );
       setRefreshKey((key) => key + 1);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Có lỗi xảy ra");
@@ -447,22 +597,26 @@ export default function LegalDocumentsPage() {
           {isValidRouteId && detailLoading && <p>Đang tải thông tin...</p>}
           {isValidRouteId && detailError && <p className="error-message" role="alert">{detailError}</p>}
           {routeItem && (
-            <table className="document-types-table">
-              <tbody>
-                <tr><th>ID</th><td>{routeItem.id}</td></tr>
-                <tr><th>Số hiệu</th><td>{routeItem.document_number || "—"}</td></tr>
-                <tr><th>Tiêu đề</th><td>{routeItem.title}</td></tr>
-                <tr><th>Loại văn bản</th><td>{routeItem.legal_doc_type_name}</td></tr>
-                <tr><th>Phạm vi</th><td>{scopeLabels[routeItem.scope]}</td></tr>
-                <tr><th>Cơ quan ban hành</th><td>{routeItem.issuing_authority_name || "—"}</td></tr>
-                <tr><th>Quốc gia</th><td>{routeItem.country_name || "—"}</td></tr>
-                <tr><th>Ngày ban hành</th><td>{dateOnly(routeItem.issued_date)}</td></tr>
-                <tr><th>Ngày có hiệu lực</th><td>{dateOnly(routeItem.effective_date)}</td></tr>
-                <tr><th>Ngày hết hiệu lực</th><td>{dateOnly(routeItem.expiry_date)}</td></tr>
-                <tr><th>Trạng thái</th><td>{statusLabels[routeItem.status]}</td></tr>
-                <tr><th>Tóm tắt</th><td>{routeItem.summary || "—"}</td></tr>
-              </tbody>
-            </table>
+            <div className="legal-document-detail-content">
+              <table className="document-types-table">
+                <tbody>
+                  <tr><th>ID</th><td>{routeItem.id}</td></tr>
+                  <tr><th>Số hiệu</th><td>{routeItem.document_number || "—"}</td></tr>
+                  <tr><th>Tiêu đề</th><td>{routeItem.title}</td></tr>
+                  <tr><th>Loại văn bản</th><td>{routeItem.legal_doc_type_name}</td></tr>
+                  <tr><th>Phạm vi</th><td>{scopeLabels[routeItem.scope]}</td></tr>
+                  <tr><th>Cơ quan ban hành</th><td>{routeItem.issuing_authority_name || "—"}</td></tr>
+                  <tr><th>Quốc gia</th><td>{routeItem.country_name || "—"}</td></tr>
+                  <tr><th>Ngày ban hành</th><td>{dateOnly(routeItem.issued_date)}</td></tr>
+                  <tr><th>Ngày có hiệu lực</th><td>{dateOnly(routeItem.effective_date)}</td></tr>
+                  <tr><th>Ngày hết hiệu lực</th><td>{dateOnly(routeItem.expiry_date)}</td></tr>
+                  <tr><th>Trạng thái</th><td>{statusLabels[routeItem.status]}</td></tr>
+                  <tr><th>Tóm tắt</th><td>{routeItem.summary || "—"}</td></tr>
+                </tbody>
+              </table>
+
+              <LegalDocumentFiles legalDocumentId={routeItem.id} />
+            </div>
           )}
         </>
       )}
@@ -473,13 +627,13 @@ export default function LegalDocumentsPage() {
           {formError && <p className="error-message" role="alert">{formError}</p>}
 
           <label>Loại văn bản *</label>
-          <select value={form.legal_doc_type_id} onChange={(event) => setForm({ ...form, legal_doc_type_id: event.target.value })} required disabled={catalogLoading}>
+          <select value={form.legal_doc_type_id} onChange={(event) => setForm({ ...form, legal_doc_type_id: event.target.value })} required disabled={metadataDisabled || catalogLoading}>
             <option value="">-- Chọn loại văn bản --</option>
             {docTypes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
 
           <label>Phạm vi *</label>
-          <select value={form.scope} onChange={(event) => setForm({ ...form, scope: event.target.value as DocumentForm["scope"] })}>
+          <select value={form.scope} onChange={(event) => setForm({ ...form, scope: event.target.value as DocumentForm["scope"] })} disabled={metadataDisabled}>
             <option value="domestic">Trong nước</option>
             <option value="international">Quốc tế</option>
             <option value="unsc_resolution">Nghị quyết HĐBA Liên hợp quốc</option>
@@ -487,13 +641,13 @@ export default function LegalDocumentsPage() {
           </select>
 
           <label>Số hiệu văn bản</label>
-          <input value={form.document_number} maxLength={100} onChange={(event) => setForm({ ...form, document_number: event.target.value })} />
+          <input value={form.document_number} maxLength={100} onChange={(event) => setForm({ ...form, document_number: event.target.value })} disabled={metadataDisabled} />
 
           <label>Tiêu đề *</label>
-          <input value={form.title} maxLength={500} onChange={(event) => setForm({ ...form, title: event.target.value })} required />
+          <input value={form.title} maxLength={500} onChange={(event) => setForm({ ...form, title: event.target.value })} required disabled={metadataDisabled} />
 
           <label>Cơ quan ban hành</label>
-          <select value={form.issuing_authority_id} onChange={(event) => setForm({ ...form, issuing_authority_id: event.target.value })} disabled={catalogLoading}>
+          <select value={form.issuing_authority_id} onChange={(event) => setForm({ ...form, issuing_authority_id: event.target.value })} disabled={metadataDisabled || catalogLoading}>
             <option value="">-- Không chọn --</option>
             {authorities.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
@@ -501,7 +655,7 @@ export default function LegalDocumentsPage() {
           {form.scope === "foreign" && (
             <>
               <label>Quốc gia *</label>
-              <select value={form.country_id} onChange={(event) => setForm({ ...form, country_id: event.target.value })} required disabled={catalogLoading}>
+              <select value={form.country_id} onChange={(event) => setForm({ ...form, country_id: event.target.value })} required disabled={metadataDisabled || catalogLoading}>
                 <option value="">-- Chọn quốc gia --</option>
                 {countries.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
@@ -509,27 +663,89 @@ export default function LegalDocumentsPage() {
           )}
 
           <label>Tóm tắt</label>
-          <textarea value={form.summary} rows={4} onChange={(event) => setForm({ ...form, summary: event.target.value })} />
+          <textarea value={form.summary} rows={4} onChange={(event) => setForm({ ...form, summary: event.target.value })} disabled={metadataDisabled} />
 
           <label>Ngày ban hành</label>
-          <input type="date" value={form.issued_date} onChange={(event) => setForm({ ...form, issued_date: event.target.value })} />
+          <input type="date" value={form.issued_date} onChange={(event) => setForm({ ...form, issued_date: event.target.value })} disabled={metadataDisabled} />
 
           <label>Ngày có hiệu lực</label>
-          <input type="date" value={form.effective_date} onChange={(event) => setForm({ ...form, effective_date: event.target.value })} />
+          <input type="date" value={form.effective_date} onChange={(event) => setForm({ ...form, effective_date: event.target.value })} disabled={metadataDisabled} />
 
           <label>Ngày hết hiệu lực</label>
-          <input type="date" value={form.expiry_date} onChange={(event) => setForm({ ...form, expiry_date: event.target.value })} />
+          <input type="date" value={form.expiry_date} onChange={(event) => setForm({ ...form, expiry_date: event.target.value })} disabled={metadataDisabled} />
 
           <label>Trạng thái *</label>
-          <select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value as DocumentForm["status"] })}>
+          <select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value as DocumentForm["status"] })} disabled={metadataDisabled}>
             <option value="effective">Đang hiệu lực</option>
             <option value="expired">Hết hiệu lực</option>
             <option value="repealed">Đã bãi bỏ</option>
           </select>
 
+          <label htmlFor="legal-document-attachments">
+            File đính kèm (không bắt buộc)
+          </label>
+          <input
+            id="legal-document-attachments"
+            type="file"
+            multiple
+            accept={ALLOWED_LEGAL_FILE_EXTENSIONS.join(",")}
+            disabled={saving}
+            onChange={(event) => {
+              addFiles(Array.from(event.currentTarget.files ?? []));
+              event.currentTarget.value = "";
+            }}
+          />
+          <p className="record-count">
+            PDF, DOCX, XLSX, PNG, JPG · Tối đa 10 MB/file.
+          </p>
+
+          {metadataSaved && (
+            <p className="record-count">
+              Thông tin văn bản đã lưu. Lần thử tiếp theo chỉ tải các file còn lại.
+            </p>
+          )}
+
+          {filesToUpload.length > 0 && (
+            <div className="legal-document-pending-files">
+              <strong>File đang chờ tải lên ({filesToUpload.length}):</strong>
+              <div>
+                {filesToUpload.map((file, index) => (
+                  <div
+                    key={`${file.name}-${file.size}-${file.lastModified}-${index}`}
+                    className="legal-document-pending-file"
+                  >
+                    <span>
+                      {file.name} ({(file.size / 1024).toFixed(1)} KB)
+                    </span>
+                    <button
+                      type="button"
+                      className="table-action"
+                      disabled={saving}
+                      onClick={() =>
+                        setFilesToUpload((current) =>
+                          current.filter((item) => item !== file),
+                        )
+                      }
+                    >
+                      Bỏ
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="form-actions">
-            <button type="button" className="refresh-btn secondary-btn" onClick={() => navigate("/legal-documents")} disabled={saving}>Hủy</button>
-            <button type="submit" className="refresh-btn" disabled={saving || catalogLoading}>{saving ? "Đang lưu..." : "Lưu văn bản"}</button>
+            <button type="button" className="refresh-btn secondary-btn" onClick={closeForm} disabled={saving}>Hủy</button>
+            <button type="submit" className="refresh-btn" disabled={saving || (!metadataSaved && catalogLoading)}>
+              {saving
+                ? "Đang lưu và tải file..."
+                : metadataSaved
+                  ? "Tải tiếp file"
+                  : filesToUpload.length > 0
+                    ? "Lưu và tải file"
+                    : "Lưu văn bản"}
+            </button>
           </div>
         </form>
       )}

@@ -107,16 +107,26 @@ func main() {
 	countryHandler := handlers.NewCountryHandler(countryRepo)
 
 	// 4.9. UC8 - Quản lý loại văn bản pháp lý và cơ quan ban hành
-legalDocTypeRepo := repositories.NewLegalDocTypeRepository(queries, pool)
-legalDocTypeHandler := handlers.NewLegalDocTypeHandler(legalDocTypeRepo)
+	legalDocTypeRepo := repositories.NewLegalDocTypeRepository(queries, pool)
+	legalDocTypeHandler := handlers.NewLegalDocTypeHandler(legalDocTypeRepo)
 
-issuingAuthorityRepo := repositories.NewIssuingAuthorityRepository(queries, pool)
-issuingAuthorityHandler := handlers.NewIssuingAuthorityHandler(issuingAuthorityRepo)
+	issuingAuthorityRepo := repositories.NewIssuingAuthorityRepository(queries, pool)
+	issuingAuthorityHandler := handlers.NewIssuingAuthorityHandler(issuingAuthorityRepo)
 
-// 4.10. UC9 - Quản lý văn bản pháp lý
-legalDocumentRepo := repositories.NewLegalDocumentRepository(queries, pool)
-legalDocumentHandler := handlers.NewLegalDocumentHandler(legalDocumentRepo)
+	// 4.10. UC9 - Quản lý văn bản pháp lý
+	legalDocumentRepo := repositories.NewLegalDocumentRepository(queries, pool)
+	legalDocumentHandler := handlers.NewLegalDocumentHandler(legalDocumentRepo)
 
+	// 4.11. UC9 - Quản lý file văn bản pháp luật
+	legalDocumentFileRepo := repositories.NewLegalDocumentFileRepository(
+		queries,
+		pool,
+	)
+
+	legalDocumentFileHandler := handlers.NewLegalDocumentFileHandler(
+		legalDocumentFileRepo,
+		"uploads/legal-documents",
+	)
 
 	// =====================================
 	// 5. KHỞI TẠO HTTP ROUTER
@@ -446,136 +456,184 @@ legalDocumentHandler := handlers.NewLegalDocumentHandler(legalDocumentRepo)
 	)
 
 	// =====================================
-// UC8 - QUẢN LÝ LOẠI VĂN BẢN PHÁP LÝ
-// =====================================
+	// UC8 - QUẢN LÝ LOẠI VĂN BẢN PHÁP LÝ
+	// =====================================
 
-// GET - Danh sách loại văn bản pháp lý
-mux.Handle(
-    "GET /api/legal-doc-types",
-    authHandler.RequireAuth(
-        http.HandlerFunc(legalDocTypeHandler.List),
-    ),
-)
+	// GET - Danh sách loại văn bản pháp lý
+	mux.Handle(
+		"GET /api/legal-doc-types",
+		authHandler.RequireAuth(
+			http.HandlerFunc(legalDocTypeHandler.List),
+		),
+	)
 
-// GET - Chi tiết loại văn bản pháp lý
-mux.Handle(
-    "GET /api/legal-doc-types/{id}",
-    authHandler.RequireAuth(
-        http.HandlerFunc(legalDocTypeHandler.Get),
-    ),
-)
+	// GET - Chi tiết loại văn bản pháp lý
+	mux.Handle(
+		"GET /api/legal-doc-types/{id}",
+		authHandler.RequireAuth(
+			http.HandlerFunc(legalDocTypeHandler.Get),
+		),
+	)
 
-// POST - Thêm loại văn bản pháp lý
-mux.Handle(
-    "POST /api/legal-doc-types",
-    authHandler.RequireAuth(
-        http.HandlerFunc(legalDocTypeHandler.Create),
-    ),
-)
+	// POST - Thêm loại văn bản pháp lý
+	mux.Handle(
+		"POST /api/legal-doc-types",
+		authHandler.RequireAuth(
+			http.HandlerFunc(legalDocTypeHandler.Create),
+		),
+	)
 
-// PUT - Cập nhật loại văn bản pháp lý
-mux.Handle(
-    "PUT /api/legal-doc-types/{id}",
-    authHandler.RequireAuth(
-        http.HandlerFunc(legalDocTypeHandler.Update),
-    ),
-)
+	// PUT - Cập nhật loại văn bản pháp lý
+	mux.Handle(
+		"PUT /api/legal-doc-types/{id}",
+		authHandler.RequireAuth(
+			http.HandlerFunc(legalDocTypeHandler.Update),
+		),
+	)
 
-// DELETE - Xóa loại văn bản pháp lý
-mux.Handle(
-    "DELETE /api/legal-doc-types/{id}",
-    authHandler.RequireAuth(
-        http.HandlerFunc(legalDocTypeHandler.Delete),
-    ),
-)
+	// DELETE - Xóa loại văn bản pháp lý
+	mux.Handle(
+		"DELETE /api/legal-doc-types/{id}",
+		authHandler.RequireAuth(
+			http.HandlerFunc(legalDocTypeHandler.Delete),
+		),
+	)
 
-// =====================================
-// UC8 - QUẢN LÝ CƠ QUAN BAN HÀNH
-// =====================================
+	// =====================================
+	// UC8 - QUẢN LÝ CƠ QUAN BAN HÀNH
+	// =====================================
 
-// GET - Danh sách cơ quan ban hành
-mux.Handle(
-    "GET /api/issuing-authorities",
-    authHandler.RequireAuth(
-        http.HandlerFunc(issuingAuthorityHandler.List),
-    ),
-)
+	// GET - Danh sách cơ quan ban hành
+	mux.Handle(
+		"GET /api/issuing-authorities",
+		authHandler.RequireAuth(
+			http.HandlerFunc(issuingAuthorityHandler.List),
+		),
+	)
 
-// GET - Chi tiết cơ quan ban hành
-mux.Handle(
-    "GET /api/issuing-authorities/{id}",
-    authHandler.RequireAuth(
-        http.HandlerFunc(issuingAuthorityHandler.Get),
-    ),
-)
+	// GET - Chi tiết cơ quan ban hành
+	mux.Handle(
+		"GET /api/issuing-authorities/{id}",
+		authHandler.RequireAuth(
+			http.HandlerFunc(issuingAuthorityHandler.Get),
+		),
+	)
 
-// POST - Thêm cơ quan ban hành
-mux.Handle(
-    "POST /api/issuing-authorities",
-    authHandler.RequireAuth(
-        http.HandlerFunc(issuingAuthorityHandler.Create),
-    ),
-)
+	// POST - Thêm cơ quan ban hành
+	mux.Handle(
+		"POST /api/issuing-authorities",
+		authHandler.RequireAuth(
+			http.HandlerFunc(issuingAuthorityHandler.Create),
+		),
+	)
 
-// PUT - Cập nhật cơ quan ban hành
-mux.Handle(
-    "PUT /api/issuing-authorities/{id}",
-    authHandler.RequireAuth(
-        http.HandlerFunc(issuingAuthorityHandler.Update),
-    ),
-)
+	// PUT - Cập nhật cơ quan ban hành
+	mux.Handle(
+		"PUT /api/issuing-authorities/{id}",
+		authHandler.RequireAuth(
+			http.HandlerFunc(issuingAuthorityHandler.Update),
+		),
+	)
 
-// DELETE - Xóa cơ quan ban hành
-mux.Handle(
-    "DELETE /api/issuing-authorities/{id}",
-    authHandler.RequireAuth(
-        http.HandlerFunc(issuingAuthorityHandler.Delete),
-    ),
-)
+	// DELETE - Xóa cơ quan ban hành
+	mux.Handle(
+		"DELETE /api/issuing-authorities/{id}",
+		authHandler.RequireAuth(
+			http.HandlerFunc(issuingAuthorityHandler.Delete),
+		),
+	)
 
-// =====================================
-// UC9 - QUẢN LÝ VĂN BẢN PHÁP LÝ
-// =====================================
+	// =====================================
+	// UC9 - QUẢN LÝ VĂN BẢN PHÁP LÝ
+	// =====================================
 
-// GET - Danh sách văn bản pháp lý
-mux.Handle(
-    "GET /api/legal-documents",
-    authHandler.RequireAuth(
-        http.HandlerFunc(legalDocumentHandler.List),
-    ),
-)
+	// GET - Danh sách văn bản pháp lý
+	mux.Handle(
+		"GET /api/legal-documents",
+		authHandler.RequireAuth(
+			http.HandlerFunc(legalDocumentHandler.List),
+		),
+	)
 
-// GET - Chi tiết văn bản pháp lý
-mux.Handle(
-    "GET /api/legal-documents/{id}",
-    authHandler.RequireAuth(
-        http.HandlerFunc(legalDocumentHandler.Get),
-    ),
-)
+	// GET - Chi tiết văn bản pháp lý
+	mux.Handle(
+		"GET /api/legal-documents/{id}",
+		authHandler.RequireAuth(
+			http.HandlerFunc(legalDocumentHandler.Get),
+		),
+	)
 
-// POST - Thêm văn bản pháp lý
-mux.Handle(
-    "POST /api/legal-documents",
-    authHandler.RequireAuth(
-        http.HandlerFunc(legalDocumentHandler.Create),
-    ),
-)
+	// POST - Thêm văn bản pháp lý
+	mux.Handle(
+		"POST /api/legal-documents",
+		authHandler.RequireAuth(
+			http.HandlerFunc(legalDocumentHandler.Create),
+		),
+	)
 
-// PUT - Cập nhật văn bản pháp lý
-mux.Handle(
-    "PUT /api/legal-documents/{id}",
-    authHandler.RequireAuth(
-        http.HandlerFunc(legalDocumentHandler.Update),
-    ),
-)
+	// PUT - Cập nhật văn bản pháp lý
+	mux.Handle(
+		"PUT /api/legal-documents/{id}",
+		authHandler.RequireAuth(
+			http.HandlerFunc(legalDocumentHandler.Update),
+		),
+	)
 
-// DELETE - Xóa mềm văn bản pháp lý
-mux.Handle(
-    "DELETE /api/legal-documents/{id}",
-    authHandler.RequireAuth(
-        http.HandlerFunc(legalDocumentHandler.Delete),
-    ),
-)
+	// DELETE - Xóa mềm văn bản pháp lý
+	mux.Handle(
+		"DELETE /api/legal-documents/{id}",
+		authHandler.RequireAuth(
+			http.HandlerFunc(legalDocumentHandler.Delete),
+		),
+	)
+
+	// =====================================
+	// UC9 - QUẢN LÝ FILE VĂN BẢN PHÁP LUẬT
+	// =====================================
+
+	// GET - Danh sách file
+	mux.Handle(
+		"GET /api/legal-documents/{id}/files",
+		authHandler.RequireAuth(
+			http.HandlerFunc(legalDocumentFileHandler.List),
+		),
+	)
+
+	// POST - Upload file
+	mux.Handle(
+		"POST /api/legal-documents/{id}/files",
+		authHandler.RequireAuth(
+			http.HandlerFunc(legalDocumentFileHandler.Upload),
+		),
+	)
+
+	// GET - Xem file
+	mux.Handle(
+		"GET /api/legal-document-files/{id}/view",
+		authHandler.RequireAuth(
+			http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				legalDocumentFileHandler.ServeFile(w, r, false)
+			}),
+		),
+	)
+
+	// GET - Download file
+	mux.Handle(
+		"GET /api/legal-document-files/{id}/download",
+		authHandler.RequireAuth(
+			http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				legalDocumentFileHandler.ServeFile(w, r, true)
+			}),
+		),
+	)
+
+	// DELETE - Xóa file
+	mux.Handle(
+		"DELETE /api/legal-document-files/{id}",
+		authHandler.RequireAuth(
+			http.HandlerFunc(legalDocumentFileHandler.Delete),
+		),
+	)
 	// =====================================
 	// 10. KHỞI ĐỘNG HTTP SERVER
 	// =====================================

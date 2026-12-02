@@ -1261,6 +1261,55 @@ button {
   border-radius: 10px;
 }
 
+.legal-document-detail-content {
+  display: grid;
+  gap: 20px;
+}
+
+.legal-document-files {
+  min-width: 0;
+  padding: 22px;
+  background: #fff;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+}
+
+.legal-document-files .types-header {
+  margin-bottom: 16px;
+}
+
+.legal-document-files .types-header h3 {
+  margin: 0 0 6px;
+  color: var(--text-primary);
+  font-size: 18px;
+}
+
+.legal-document-files .table-scroll {
+  margin-top: 0;
+}
+
+.legal-document-pending-files > div {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.legal-document-pending-file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  background: #fff;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+}
+
+.legal-document-pending-file span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .file-actions {
   gap: 10px;
 }
@@ -1351,6 +1400,10 @@ button {
 }
 
 @media (max-width: 640px) {
+  .legal-document-files {
+    padding: 16px;
+  }
+
   .table-scroll.responsive-cards {
     overflow: visible;
     border: 0;
