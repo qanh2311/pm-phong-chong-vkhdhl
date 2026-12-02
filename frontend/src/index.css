@@ -1,8 +1,8 @@
 
 :root {
   font-family: Arial, sans-serif;
-  color: #1b2920;
-  background: #f3f5f0;
+  color: var(--text-primary);
+  background: var(--bg-page);
   color-scheme: light;
 }
 
@@ -24,4 +24,10 @@ body {
 button {
   font: inherit;
   cursor: pointer;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
 }

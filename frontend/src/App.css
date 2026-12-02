@@ -4,28 +4,28 @@
   --mil-sidebar-bg: #172b1e;
   --mil-sidebar-deep: #101f15;
   --mil-sidebar-border: #274230;
-  --mil-primary: #255235;
-  --mil-primary-hover: #1d422a;
-  --mil-primary-soft: #ecf3ee;
-  --mil-primary-border: #bcd3c3;
+  --mil-primary: #205a37;
+  --mil-primary-hover: #17472b;
+  --mil-primary-soft: #e8f1ea;
+  --mil-primary-border: #a9c5b1;
   --mil-gold: #d4a017;
   --mil-gold-bright: #eab308;
   --mil-gold-soft: #fdf7e3;
   --mil-gold-border: #e7cf8a;
   --mil-gold-text: #7c5308;
 
-  --bg-page: #f3f5f0;
+  --bg-page: #edf2ee;
   --bg-card: #ffffff;
-  --bg-subtle: #f7f9f5;
-  --bg-table-head: #e7eee4;
-  --bg-table-hover: #edf4eb;
+  --bg-subtle: #f5f8f5;
+  --bg-table-head: #e1eae3;
+  --bg-table-hover: #eaf3ec;
 
-  --border-subtle: #d8e1d4;
-  --border-input: #c3cfc0;
+  --border-subtle: #c9d4cc;
+  --border-input: #899b8f;
 
-  --text-primary: #1b2920;
-  --text-secondary: #4c5e52;
-  --text-muted: #68796d;
+  --text-primary: #17251c;
+  --text-secondary: #37483d;
+  --text-muted: #526258;
 
   font-family: Arial, sans-serif;
   color: var(--text-primary);
@@ -285,13 +285,13 @@ button {
 }
 
 .login-input-wrap input::placeholder {
-  color: #93a398;
+  color: var(--text-muted);
 }
 
 .login-input-wrap input:focus {
   border-color: var(--mil-primary);
   outline: none;
-  box-shadow: 0 0 0 4px rgba(37, 82, 53, 0.12);
+  box-shadow: 0 0 0 4px rgba(32, 90, 55, 0.2);
 }
 
 .login-password-toggle {
@@ -618,7 +618,7 @@ button {
   width: 18px;
   height: 18px;
   flex-shrink: 0;
-  stroke: #9fb5a6;
+  stroke: #adbeaf;
   transition: stroke 0.2s;
 }
 
@@ -693,7 +693,7 @@ button {
   border: 0;
   border-radius: 6px;
   cursor: pointer;
-  color: #8ca394;
+  color: #a6b8aa;
   transition: all 0.2s;
   user-select: none;
 }
@@ -718,7 +718,7 @@ button {
 .section-lead-icon {
   width: 15px;
   height: 15px;
-  stroke: #8ca394;
+  stroke: #a6b8aa;
   flex-shrink: 0;
   transition: stroke 0.2s;
 }
@@ -735,7 +735,7 @@ button {
 .chevron-icon {
   width: 15px;
   height: 15px;
-  stroke: #8ca394;
+  stroke: #a6b8aa;
   flex-shrink: 0;
   transition:
     transform 0.25s cubic-bezier(0.4, 0, 0.2, 1),
@@ -989,12 +989,12 @@ button {
 }
 
 .secondary-btn {
-  background: #e4ebe1;
-  color: #23372a;
+  background: #e1e9e3;
+  color: #20372a;
 }
 
 .secondary-btn:hover {
-  background: #d3dfd0;
+  background: #d1ddd4;
 }
 
 .refresh-btn:disabled,
@@ -1042,7 +1042,7 @@ button {
 .wmd-search:focus {
   outline: none;
   border-color: var(--mil-primary);
-  box-shadow: 0 0 0 3px rgba(37, 82, 53, 0.14);
+  box-shadow: 0 0 0 3px rgba(32, 90, 55, 0.2);
 }
 
 /* ===== 4. TABLE ===== */
@@ -1147,7 +1147,7 @@ button {
 .entry-form textarea:focus {
   outline: none;
   border-color: var(--mil-primary);
-  box-shadow: 0 0 0 3px rgba(37, 82, 53, 0.16);
+  box-shadow: 0 0 0 3px rgba(32, 90, 55, 0.22);
 }
 
 .modal-overlay {
