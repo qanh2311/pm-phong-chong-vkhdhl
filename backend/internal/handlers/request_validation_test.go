@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"example.com/pm-phong-chong-vkhdhl/backend/internal/models"
+
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
@@ -118,6 +120,31 @@ func TestCreateHandlersRejectInvalidInput(t *testing.T) {
 			handler: (&CountryHandler{}).Create,
 			body:    `{"code":"VN","name":"` + strings.Repeat("x", 256) + `","is_active":true}`,
 		},
+		{
+			name:    "designated entity name exceeds database limit",
+			handler: (&DesignatedEntityHandler{}).Create,
+			body:    `{"entity_type":"organization","activity_type":"proliferation","name":"` + strings.Repeat("x", 256) + `","country_id":1,"identification_no":"1","status":"active"}`,
+		},
+		{
+			name:    "designated entity identification type exceeds database limit",
+			handler: (&DesignatedEntityHandler{}).Create,
+			body:    `{"entity_type":"organization","activity_type":"proliferation","name":"Valid entity","country_id":1,"identification_type":"` + strings.Repeat("x", 51) + `","identification_no":"1","status":"active"}`,
+		},
+		{
+			name:    "designated entity identification type does not match entity type",
+			handler: (&DesignatedEntityHandler{}).Create,
+			body:    `{"entity_type":"organization","activity_type":"proliferation","name":"Valid entity","country_id":1,"identification_type":"passport","identification_no":"1","status":"active"}`,
+		},
+		{
+			name:    "designated entity identification number exceeds database limit",
+			handler: (&DesignatedEntityHandler{}).Create,
+			body:    `{"entity_type":"organization","activity_type":"proliferation","name":"Valid entity","country_id":1,"identification_no":"` + strings.Repeat("x", 101) + `","status":"active"}`,
+		},
+		{
+			name:    "designated entity alias exceeds database limit",
+			handler: (&DesignatedEntityHandler{}).Create,
+			body:    `{"entity_type":"organization","activity_type":"proliferation","name":"Valid entity","country_id":1,"identification_no":"1","aliases":["` + strings.Repeat("x", 256) + `"],"status":"active"}`,
+		},
 	}
 
 	for _, tt := range tests {
@@ -188,5 +215,36 @@ func TestUpdateRejectsInvalidID(t *testing.T) {
 
 	if response.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d", response.Code, http.StatusBadRequest)
+	}
+}
+
+func TestDesignatedEntityIdentificationTypeValidation(t *testing.T) {
+	tests := []struct {
+		name       string
+		entityType string
+		value      string
+		wantValid  bool
+	}{
+		{name: "individual national ID", entityType: models.DesignatedEntityTypeIndividual, value: models.DesignatedEntityIdentificationTypeNationalID, wantValid: true},
+		{name: "individual identity card", entityType: models.DesignatedEntityTypeIndividual, value: models.DesignatedEntityIdentificationTypeIdentityCard, wantValid: true},
+		{name: "individual passport", entityType: models.DesignatedEntityTypeIndividual, value: models.DesignatedEntityIdentificationTypePassport, wantValid: true},
+		{name: "individual other national ID", entityType: models.DesignatedEntityTypeIndividual, value: models.DesignatedEntityIdentificationTypeOtherNationalID, wantValid: true},
+		{name: "individual other", entityType: models.DesignatedEntityTypeIndividual, value: models.DesignatedEntityIdentificationTypeOther, wantValid: true},
+		{name: "organization business registration", entityType: models.DesignatedEntityTypeOrganization, value: models.DesignatedEntityIdentificationTypeBusinessRegistration, wantValid: true},
+		{name: "organization business ID", entityType: models.DesignatedEntityTypeOrganization, value: models.DesignatedEntityIdentificationTypeBusinessID, wantValid: true},
+		{name: "organization tax ID", entityType: models.DesignatedEntityTypeOrganization, value: models.DesignatedEntityIdentificationTypeTaxID, wantValid: true},
+		{name: "organization establishment license", entityType: models.DesignatedEntityTypeOrganization, value: models.DesignatedEntityIdentificationTypeEstablishmentLicense, wantValid: true},
+		{name: "organization registration", entityType: models.DesignatedEntityTypeOrganization, value: models.DesignatedEntityIdentificationTypeOrganizationReg, wantValid: true},
+		{name: "organization other", entityType: models.DesignatedEntityTypeOrganization, value: models.DesignatedEntityIdentificationTypeOther, wantValid: true},
+		{name: "wrong entity category", entityType: models.DesignatedEntityTypeOrganization, value: models.DesignatedEntityIdentificationTypePassport},
+		{name: "unknown value", entityType: models.DesignatedEntityTypeIndividual, value: "unknown"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := isValidDesignatedEntityIdentificationType(tt.entityType, tt.value); got != tt.wantValid {
+				t.Fatalf("isValidDesignatedEntityIdentificationType() = %v, want %v", got, tt.wantValid)
+			}
+		})
 	}
 }

@@ -1,4 +1,3 @@
-
 package handlers
 
 import (
@@ -178,6 +177,7 @@ func (h *DesignatedEntityHandler) Create(
 		&input.Name,
 		&input.Status,
 		&input.PlaceOfBirth,
+		&input.IdentificationType,
 		&input.IdentificationNo,
 		&input.Address,
 		&input.Reason,
@@ -195,6 +195,7 @@ func (h *DesignatedEntityHandler) Create(
 		input.DesignatedDate,
 		input.DelistedDate,
 		input.PlaceOfBirth,
+		input.IdentificationType,
 		input.IdentificationNo,
 		input.Address,
 		input.Reason,
@@ -254,6 +255,7 @@ func (h *DesignatedEntityHandler) Update(
 		&input.Name,
 		&input.Status,
 		&input.PlaceOfBirth,
+		&input.IdentificationType,
 		&input.IdentificationNo,
 		&input.Address,
 		&input.Reason,
@@ -271,6 +273,7 @@ func (h *DesignatedEntityHandler) Update(
 		input.DesignatedDate,
 		input.DelistedDate,
 		input.PlaceOfBirth,
+		input.IdentificationType,
 		input.IdentificationNo,
 		input.Address,
 		input.Reason,
@@ -354,6 +357,7 @@ func normalizeDesignatedEntityInput(
 	name *string,
 	status *string,
 	placeOfBirth **string,
+	identificationType **string,
 	identificationNo **string,
 	address **string,
 	reason **string,
@@ -365,6 +369,7 @@ func normalizeDesignatedEntityInput(
 	*status = strings.TrimSpace(*status)
 
 	*placeOfBirth = normalizedNullableText(*placeOfBirth)
+	*identificationType = normalizedNullableText(*identificationType)
 	*identificationNo = normalizedNullableText(*identificationNo)
 	*address = normalizedNullableText(*address)
 	*reason = normalizedNullableText(*reason)
@@ -398,6 +403,7 @@ func validateDesignatedEntityInput(
 	designatedDate *string,
 	delistedDate *string,
 	placeOfBirth *string,
+	identificationType *string,
 	identificationNo *string,
 	address *string,
 	reason *string,
@@ -419,8 +425,8 @@ func validateDesignatedEntityInput(
 	if nameLength == 0 {
 		return fmt.Errorf("tên đối tượng không được để trống")
 	}
-	if nameLength > 500 {
-		return fmt.Errorf("tên đối tượng không được vượt quá 500 ký tự")
+	if nameLength > 255 {
+		return fmt.Errorf("tên đối tượng không được vượt quá 255 ký tự")
 	}
 
 	if countryID != nil && *countryID <= 0 {
@@ -507,8 +513,17 @@ func validateDesignatedEntityInput(
 		return fmt.Errorf("Nơi sinh không được vượt quá 255 ký tự")
 	}
 
-	if identificationNo != nil && utf8.RuneCountInString(*identificationNo) > 255 {
-		return fmt.Errorf("Số giấy tờ không được vượt quá 255 ký tự")
+	if identificationType != nil && utf8.RuneCountInString(*identificationType) > 50 {
+		return fmt.Errorf("Loại giấy tờ không được vượt quá 50 ký tự")
+	}
+
+	if identificationType != nil &&
+		!isValidDesignatedEntityIdentificationType(entityType, *identificationType) {
+		return fmt.Errorf("Loại giấy tờ không hợp lệ")
+	}
+
+	if identificationNo != nil && utf8.RuneCountInString(*identificationNo) > 100 {
+		return fmt.Errorf("Số giấy tờ không được vượt quá 100 ký tự")
 	}
 
 	if address != nil && utf8.RuneCountInString(*address) > 2000 {
@@ -520,8 +535,8 @@ func validateDesignatedEntityInput(
 	}
 
 	for _, alias := range aliases {
-		if utf8.RuneCountInString(alias) > 500 {
-			return fmt.Errorf("Bí danh không được vượt quá 500 ký tự")
+		if utf8.RuneCountInString(alias) > 255 {
+			return fmt.Errorf("Bí danh không được vượt quá 255 ký tự")
 		}
 	}
 
@@ -540,6 +555,32 @@ func isValidDesignatedEntityType(value string) bool {
 	default:
 		return false
 	}
+}
+
+func isValidDesignatedEntityIdentificationType(entityType string, value string) bool {
+	switch entityType {
+	case models.DesignatedEntityTypeIndividual:
+		switch value {
+		case models.DesignatedEntityIdentificationTypeNationalID,
+			models.DesignatedEntityIdentificationTypeIdentityCard,
+			models.DesignatedEntityIdentificationTypePassport,
+			models.DesignatedEntityIdentificationTypeOtherNationalID,
+			models.DesignatedEntityIdentificationTypeOther:
+			return true
+		}
+	case models.DesignatedEntityTypeOrganization:
+		switch value {
+		case models.DesignatedEntityIdentificationTypeBusinessRegistration,
+			models.DesignatedEntityIdentificationTypeBusinessID,
+			models.DesignatedEntityIdentificationTypeTaxID,
+			models.DesignatedEntityIdentificationTypeEstablishmentLicense,
+			models.DesignatedEntityIdentificationTypeOrganizationReg,
+			models.DesignatedEntityIdentificationTypeOther:
+			return true
+		}
+	}
+
+	return false
 }
 
 func isValidDesignatedEntityActivityType(value string) bool {

@@ -47,25 +47,26 @@ type Department struct {
 }
 
 type DesignatedEntity struct {
-	ID               int64              `json:"id"`
-	EntityType       string             `json:"entity_type"`
-	ActivityType     string             `json:"activity_type"`
-	Name             string             `json:"name"`
-	CountryID        pgtype.Int8        `json:"country_id"`
-	LegalDocumentID  pgtype.Int8        `json:"legal_document_id"`
-	DateOfBirth      pgtype.Date        `json:"date_of_birth"`
-	PlaceOfBirth     pgtype.Text        `json:"place_of_birth"`
-	IdentificationNo pgtype.Text        `json:"identification_no"`
-	Address          pgtype.Text        `json:"address"`
-	Reason           pgtype.Text        `json:"reason"`
-	DesignatedDate   pgtype.Date        `json:"designated_date"`
-	DelistedDate     pgtype.Date        `json:"delisted_date"`
-	Status           string             `json:"status"`
-	CreatedBy        pgtype.Int8        `json:"created_by"`
-	UpdatedBy        pgtype.Int8        `json:"updated_by"`
-	CreatedAt        pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
-	DeletedAt        pgtype.Timestamptz `json:"deleted_at"`
+	ID                 int64              `json:"id"`
+	EntityType         string             `json:"entity_type"`
+	ActivityType       string             `json:"activity_type"`
+	Name               string             `json:"name"`
+	CountryID          pgtype.Int8        `json:"country_id"`
+	LegalDocumentID    pgtype.Int8        `json:"legal_document_id"`
+	DateOfBirth        pgtype.Date        `json:"date_of_birth"`
+	PlaceOfBirth       pgtype.Text        `json:"place_of_birth"`
+	IdentificationNo   pgtype.Text        `json:"identification_no"`
+	Address            pgtype.Text        `json:"address"`
+	Reason             pgtype.Text        `json:"reason"`
+	DesignatedDate     pgtype.Date        `json:"designated_date"`
+	DelistedDate       pgtype.Date        `json:"delisted_date"`
+	Status             string             `json:"status"`
+	CreatedBy          pgtype.Int8        `json:"created_by"`
+	UpdatedBy          pgtype.Int8        `json:"updated_by"`
+	CreatedAt          pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt          pgtype.Timestamptz `json:"deleted_at"`
+	IdentificationType pgtype.Text        `json:"identification_type"`
 }
 
 type DesignatedEntityAlias struct {

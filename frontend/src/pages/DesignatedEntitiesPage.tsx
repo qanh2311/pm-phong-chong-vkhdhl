@@ -9,6 +9,38 @@ import PaginationControls from "../components/common/PaginationControls";
 type EntityType = "individual" | "organization";
 type ActivityType = "proliferation" | "financing" | "both";
 type EntityStatus = "active" | "delisted";
+type IdentificationType =
+  | "national_id"
+  | "identity_card"
+  | "passport"
+  | "other_national_id"
+  | "business_registration"
+  | "business_id"
+  | "tax_id"
+  | "establishment_license"
+  | "organization_registration"
+  | "other";
+
+const identificationTypeOptions: Record<
+  EntityType,
+  { value: IdentificationType; label: string }[]
+> = {
+  individual: [
+    { value: "national_id", label: "Căn cước công dân (CCCD)" },
+    { value: "identity_card", label: "Chứng minh nhân dân (CMND)" },
+    { value: "passport", label: "Hộ chiếu" },
+    { value: "other_national_id", label: "Thẻ căn cước / giấy tờ định danh quốc gia khác" },
+    { value: "other", label: "Giấy tờ định danh khác" },
+  ],
+  organization: [
+    { value: "business_registration", label: "Giấy chứng nhận đăng ký doanh nghiệp" },
+    { value: "business_id", label: "Mã số doanh nghiệp" },
+    { value: "tax_id", label: "Mã số thuế" },
+    { value: "establishment_license", label: "Giấy phép thành lập / hoạt động" },
+    { value: "organization_registration", label: "Mã số đăng ký tổ chức quốc tế" },
+    { value: "other", label: "Giấy tờ đăng ký khác" },
+  ],
+};
 
 type DesignatedEntity = {
   id: number;
@@ -21,6 +53,7 @@ type DesignatedEntity = {
   legal_document_title: string | null;
   date_of_birth: string | null;
   place_of_birth: string | null;
+  identification_type: string | null;
   identification_no: string | null;
   address: string | null;
   reason: string | null;
@@ -47,6 +80,7 @@ type EntityForm = {
   legal_document_id: string;
   date_of_birth: string;
   place_of_birth: string;
+  identification_type: string;
   identification_no: string;
   address: string;
   reason: string;
@@ -64,6 +98,7 @@ const emptyForm: EntityForm = {
   legal_document_id: "",
   date_of_birth: "",
   place_of_birth: "",
+  identification_type: "",
   identification_no: "",
   address: "",
   reason: "",
@@ -88,7 +123,7 @@ type EntityFieldErrors = Partial<
   Record<
     "name" | "entity_type" | "activity_type" | "country_id" |
     "legal_document_id" | "date_of_birth" | "place_of_birth" |
-    "identification_no" | "address" | "reason" | "designated_date" |
+    "identification_type" | "identification_no" | "address" | "reason" | "designated_date" |
     "delisted_date" | "status" | "aliases",
     string
   >
@@ -101,6 +136,11 @@ const statusLabels: Record<EntityStatus, string> = {
 
 function dateOnly(value: string | null) {
   return value ? value.slice(0, 10) : "—";
+}
+
+function identificationTypeLabel(entityType: EntityType, value: string | null) {
+  if (!value) return "—";
+  return identificationTypeOptions[entityType].find((option) => option.value === value)?.label ?? value;
 }
 
 function isEntity(value: unknown): value is DesignatedEntity {
@@ -297,6 +337,10 @@ export default function DesignatedEntitiesPage() {
         legal_document_id: routeItem.legal_document_id ? String(routeItem.legal_document_id) : "",
         date_of_birth: routeItem.date_of_birth ? routeItem.date_of_birth.slice(0, 10) : "",
         place_of_birth: routeItem.place_of_birth ?? "",
+        identification_type: identificationTypeOptions[routeItem.entity_type]
+          .some((option) => option.value === routeItem.identification_type)
+          ? routeItem.identification_type ?? ""
+          : "",
         identification_no: routeItem.identification_no ?? "",
         address: routeItem.address ?? "",
         reason: routeItem.reason ?? "",
@@ -333,8 +377,8 @@ export default function DesignatedEntitiesPage() {
     const name = form.name.trim();
     const nextErrors: EntityFieldErrors = {};
 
-    if (name.length < 2 || name.length > 500) {
-      nextErrors.name = "Tên đối tượng phải có từ 2 đến 500 ký tự.";
+    if (name.length < 2 || name.length > 255) {
+      nextErrors.name = "Tên đối tượng phải có từ 2 đến 255 ký tự.";
     }
     if (!form.country_id) {
       nextErrors.country_id = form.entity_type === "individual"
@@ -369,8 +413,11 @@ export default function DesignatedEntitiesPage() {
     if (form.place_of_birth.trim().length > 255) {
       nextErrors.place_of_birth = "Nơi sinh không được vượt quá 255 ký tự.";
     }
-    if (form.identification_no.trim().length > 255) {
-      nextErrors.identification_no = "Số giấy tờ không được vượt quá 255 ký tự.";
+    if (form.identification_type.trim().length > 50) {
+      nextErrors.identification_type = "Loại giấy tờ không được vượt quá 50 ký tự.";
+    }
+    if (form.identification_no.trim().length > 100) {
+      nextErrors.identification_no = "Số giấy tờ không được vượt quá 100 ký tự.";
     }
     if (form.address.trim().length > 2000) {
       nextErrors.address = "Địa chỉ không được vượt quá 2000 ký tự.";
@@ -378,8 +425,8 @@ export default function DesignatedEntitiesPage() {
     if (form.reason.trim().length > 5000) {
       nextErrors.reason = "Lý do chỉ định không được vượt quá 5000 ký tự.";
     }
-    if (form.aliases.split(/\n/).some((alias) => alias.trim().length > 500)) {
-      nextErrors.aliases = "Mỗi bí danh không được vượt quá 500 ký tự.";
+    if (form.aliases.split(/\n/).some((alias) => alias.trim().length > 255)) {
+      nextErrors.aliases = "Mỗi bí danh không được vượt quá 255 ký tự.";
     }
 
     if (Object.keys(nextErrors).length > 0) {
@@ -407,6 +454,7 @@ export default function DesignatedEntitiesPage() {
       place_of_birth: form.entity_type === "individual" && form.place_of_birth.trim()
         ? form.place_of_birth.trim()
         : null,
+      identification_type: form.identification_type.trim() || null,
       identification_no: form.identification_no.trim() || null,
       address: form.address.trim() || null,
       reason: form.reason.trim() || null,
@@ -449,6 +497,7 @@ export default function DesignatedEntitiesPage() {
       if (/quốc gia|country/i.test(message)) serverErrors.country_id = message;
       if (/ngày sinh/i.test(message)) serverErrors.date_of_birth = message;
       if (/nơi sinh/i.test(message)) serverErrors.place_of_birth = message;
+      if (/loại giấy tờ/i.test(message)) serverErrors.identification_type = message;
       if (/số giấy tờ/i.test(message)) serverErrors.identification_no = message;
       if (/địa chỉ/i.test(message)) serverErrors.address = message;
       if (/lý do/i.test(message)) serverErrors.reason = message;
@@ -639,7 +688,12 @@ export default function DesignatedEntitiesPage() {
                         {item.name}
                       </button>
                       {item.identification_no && (
-                        <span className="entity-subtext">{item.identification_no}</span>
+                        <span className="entity-subtext">
+                          {item.identification_type
+                            ? `${identificationTypeLabel(item.entity_type, item.identification_type)}: `
+                            : ""}
+                          {item.identification_no}
+                        </span>
                       )}
                     </td>
                     <td data-label="Loại">{entityTypeLabels[item.entity_type] ?? item.entity_type}</td>
@@ -717,6 +771,9 @@ export default function DesignatedEntitiesPage() {
                 <div><span>Loại hoạt động</span><strong>{activityLabels[routeItem.activity_type]}</strong></div>
                 <div><span>Trạng thái</span><strong>{statusLabels[routeItem.status]}</strong></div>
                 <div><span>Quốc gia</span><strong>{routeItem.country_name || "—"}</strong></div>
+                <div><span>Loại giấy tờ</span><strong>
+                  {identificationTypeLabel(routeItem.entity_type, routeItem.identification_type)}
+                </strong></div>
                 <div><span>Số giấy tờ</span><strong>{routeItem.identification_no || "—"}</strong></div>
                 <div><span>Ngày sinh</span><strong>{dateOnly(routeItem.date_of_birth)}</strong></div>
                 <div><span>Nơi sinh</span><strong>{routeItem.place_of_birth || "—"}</strong></div>
@@ -780,7 +837,14 @@ export default function DesignatedEntitiesPage() {
               <label>
                 Loại đối tượng *
                 <select value={form.entity_type} disabled={saving}
-                  onChange={(event) => setForm({ ...form, entity_type: event.target.value as EntityType })}>
+                  onChange={(event) => {
+                    const entityType = event.target.value as EntityType;
+                    const identificationType = identificationTypeOptions[entityType]
+                      .some((option) => option.value === form.identification_type)
+                      ? form.identification_type
+                      : "";
+                    setForm({ ...form, entity_type: entityType, identification_type: identificationType });
+                  }}>
                   <option value="individual">Cá nhân</option>
                   <option value="organization">Tổ chức</option>
                 </select>
@@ -797,7 +861,7 @@ export default function DesignatedEntitiesPage() {
               </label>
               <label className="entity-grid-wide">
                 Tên đối tượng *
-                <input value={form.name} maxLength={500} disabled={saving}
+                <input value={form.name} maxLength={255} disabled={saving}
                   className={fieldErrors.name ? "field-invalid" : undefined}
                   aria-invalid={Boolean(fieldErrors.name)}
                   placeholder={form.entity_type === "individual" ? "Nhập họ tên..." : "Nhập tên tổ chức..."}
@@ -851,10 +915,23 @@ export default function DesignatedEntitiesPage() {
               )}
 
               <label>
+                Loại giấy tờ
+                <select value={form.identification_type} disabled={saving}
+                  className={fieldErrors.identification_type ? "field-invalid" : undefined}
+                  aria-invalid={Boolean(fieldErrors.identification_type)}
+                  onChange={(event) => setForm({ ...form, identification_type: event.target.value })}>
+                  <option value="">Chọn loại giấy tờ</option>
+                  {identificationTypeOptions[form.entity_type].map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
+                </select>
+                <FieldError message={fieldErrors.identification_type} />
+              </label>
+              <label>
                 {form.entity_type === "individual"
                   ? "Số CCCD / hộ chiếu *"
                   : "Số đăng ký kinh doanh *"}
-                <input value={form.identification_no} maxLength={255} disabled={saving}
+                <input value={form.identification_no} maxLength={100} disabled={saving}
                   className={fieldErrors.identification_no ? "field-invalid" : undefined}
                   aria-invalid={Boolean(fieldErrors.identification_no)}
                   onChange={(event) => setForm({ ...form, identification_no: event.target.value })} />

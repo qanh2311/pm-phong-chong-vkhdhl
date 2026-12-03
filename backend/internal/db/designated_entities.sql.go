@@ -74,6 +74,7 @@ INSERT INTO designated_entity (
     legal_document_id,
     date_of_birth,
     place_of_birth,
+    identification_type,
     identification_no,
     address,
     reason,
@@ -91,31 +92,33 @@ VALUES (
     $6::date,
     $7::varchar,
     $8::varchar,
-    $9::text,
+    $9::varchar,
     $10::text,
-    $11::date,
+    $11::text,
     $12::date,
-    $13::varchar,
-    $14::bigint
+    $13::date,
+    $14::varchar,
+    $15::bigint
 )
-RETURNING id, entity_type, activity_type, name, country_id, legal_document_id, date_of_birth, place_of_birth, identification_no, address, reason, designated_date, delisted_date, status, created_by, updated_by, created_at, updated_at, deleted_at
+RETURNING id, entity_type, activity_type, name, country_id, legal_document_id, date_of_birth, place_of_birth, identification_no, address, reason, designated_date, delisted_date, status, created_by, updated_by, created_at, updated_at, deleted_at, identification_type
 `
 
 type CreateDesignatedEntityParams struct {
-	EntityType       string      `json:"entity_type"`
-	ActivityType     string      `json:"activity_type"`
-	Name             string      `json:"name"`
-	CountryID        pgtype.Int8 `json:"country_id"`
-	LegalDocumentID  pgtype.Int8 `json:"legal_document_id"`
-	DateOfBirth      pgtype.Date `json:"date_of_birth"`
-	PlaceOfBirth     pgtype.Text `json:"place_of_birth"`
-	IdentificationNo pgtype.Text `json:"identification_no"`
-	Address          pgtype.Text `json:"address"`
-	Reason           pgtype.Text `json:"reason"`
-	DesignatedDate   pgtype.Date `json:"designated_date"`
-	DelistedDate     pgtype.Date `json:"delisted_date"`
-	Status           string      `json:"status"`
-	CreatedBy        pgtype.Int8 `json:"created_by"`
+	EntityType         string      `json:"entity_type"`
+	ActivityType       string      `json:"activity_type"`
+	Name               string      `json:"name"`
+	CountryID          pgtype.Int8 `json:"country_id"`
+	LegalDocumentID    pgtype.Int8 `json:"legal_document_id"`
+	DateOfBirth        pgtype.Date `json:"date_of_birth"`
+	PlaceOfBirth       pgtype.Text `json:"place_of_birth"`
+	IdentificationType pgtype.Text `json:"identification_type"`
+	IdentificationNo   pgtype.Text `json:"identification_no"`
+	Address            pgtype.Text `json:"address"`
+	Reason             pgtype.Text `json:"reason"`
+	DesignatedDate     pgtype.Date `json:"designated_date"`
+	DelistedDate       pgtype.Date `json:"delisted_date"`
+	Status             string      `json:"status"`
+	CreatedBy          pgtype.Int8 `json:"created_by"`
 }
 
 func (q *Queries) CreateDesignatedEntity(ctx context.Context, arg CreateDesignatedEntityParams) (DesignatedEntity, error) {
@@ -127,6 +130,7 @@ func (q *Queries) CreateDesignatedEntity(ctx context.Context, arg CreateDesignat
 		arg.LegalDocumentID,
 		arg.DateOfBirth,
 		arg.PlaceOfBirth,
+		arg.IdentificationType,
 		arg.IdentificationNo,
 		arg.Address,
 		arg.Reason,
@@ -156,6 +160,7 @@ func (q *Queries) CreateDesignatedEntity(ctx context.Context, arg CreateDesignat
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.IdentificationType,
 	)
 	return i, err
 }
@@ -196,7 +201,7 @@ func (q *Queries) DeleteDesignatedEntityAliases(ctx context.Context, designatedE
 
 const getDesignatedEntityByID = `-- name: GetDesignatedEntityByID :one
 SELECT
-    de.id, de.entity_type, de.activity_type, de.name, de.country_id, de.legal_document_id, de.date_of_birth, de.place_of_birth, de.identification_no, de.address, de.reason, de.designated_date, de.delisted_date, de.status, de.created_by, de.updated_by, de.created_at, de.updated_at, de.deleted_at,
+    de.id, de.entity_type, de.activity_type, de.name, de.country_id, de.legal_document_id, de.date_of_birth, de.place_of_birth, de.identification_no, de.address, de.reason, de.designated_date, de.delisted_date, de.status, de.created_by, de.updated_by, de.created_at, de.updated_at, de.deleted_at, de.identification_type,
     c.name AS country_name,
     ld.title AS legal_document_title
 FROM designated_entity de
@@ -230,6 +235,7 @@ type GetDesignatedEntityByIDRow struct {
 	CreatedAt          pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
 	DeletedAt          pgtype.Timestamptz `json:"deleted_at"`
+	IdentificationType pgtype.Text        `json:"identification_type"`
 	CountryName        pgtype.Text        `json:"country_name"`
 	LegalDocumentTitle pgtype.Text        `json:"legal_document_title"`
 }
@@ -257,6 +263,7 @@ func (q *Queries) GetDesignatedEntityByID(ctx context.Context, id int64) (GetDes
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.IdentificationType,
 		&i.CountryName,
 		&i.LegalDocumentTitle,
 	)
@@ -291,6 +298,7 @@ SELECT
     ld.title AS legal_document_title,
     de.date_of_birth,
     de.place_of_birth,
+    de.identification_type,
     de.identification_no,
     de.address,
     de.reason,
@@ -362,6 +370,7 @@ type ListDesignatedEntitiesRow struct {
 	LegalDocumentTitle pgtype.Text        `json:"legal_document_title"`
 	DateOfBirth        pgtype.Date        `json:"date_of_birth"`
 	PlaceOfBirth       pgtype.Text        `json:"place_of_birth"`
+	IdentificationType pgtype.Text        `json:"identification_type"`
 	IdentificationNo   pgtype.Text        `json:"identification_no"`
 	Address            pgtype.Text        `json:"address"`
 	Reason             pgtype.Text        `json:"reason"`
@@ -405,6 +414,7 @@ func (q *Queries) ListDesignatedEntities(ctx context.Context, arg ListDesignated
 			&i.LegalDocumentTitle,
 			&i.DateOfBirth,
 			&i.PlaceOfBirth,
+			&i.IdentificationType,
 			&i.IdentificationNo,
 			&i.Address,
 			&i.Reason,
@@ -490,35 +500,37 @@ SET
     legal_document_id = $5::bigint,
     date_of_birth = $6::date,
     place_of_birth = $7::varchar,
-    identification_no = $8::varchar,
-    address = $9::text,
-    reason = $10::text,
-    designated_date = $11::date,
-    delisted_date = $12::date,
-    status = $13::varchar,
-    updated_by = $14::bigint,
+    identification_type = $8::varchar,
+    identification_no = $9::varchar,
+    address = $10::text,
+    reason = $11::text,
+    designated_date = $12::date,
+    delisted_date = $13::date,
+    status = $14::varchar,
+    updated_by = $15::bigint,
     updated_at = NOW()
-WHERE id = $15::bigint
+WHERE id = $16::bigint
   AND deleted_at IS NULL
-RETURNING id, entity_type, activity_type, name, country_id, legal_document_id, date_of_birth, place_of_birth, identification_no, address, reason, designated_date, delisted_date, status, created_by, updated_by, created_at, updated_at, deleted_at
+RETURNING id, entity_type, activity_type, name, country_id, legal_document_id, date_of_birth, place_of_birth, identification_no, address, reason, designated_date, delisted_date, status, created_by, updated_by, created_at, updated_at, deleted_at, identification_type
 `
 
 type UpdateDesignatedEntityParams struct {
-	EntityType       string      `json:"entity_type"`
-	ActivityType     string      `json:"activity_type"`
-	Name             string      `json:"name"`
-	CountryID        pgtype.Int8 `json:"country_id"`
-	LegalDocumentID  pgtype.Int8 `json:"legal_document_id"`
-	DateOfBirth      pgtype.Date `json:"date_of_birth"`
-	PlaceOfBirth     pgtype.Text `json:"place_of_birth"`
-	IdentificationNo pgtype.Text `json:"identification_no"`
-	Address          pgtype.Text `json:"address"`
-	Reason           pgtype.Text `json:"reason"`
-	DesignatedDate   pgtype.Date `json:"designated_date"`
-	DelistedDate     pgtype.Date `json:"delisted_date"`
-	Status           string      `json:"status"`
-	UpdatedBy        pgtype.Int8 `json:"updated_by"`
-	ID               int64       `json:"id"`
+	EntityType         string      `json:"entity_type"`
+	ActivityType       string      `json:"activity_type"`
+	Name               string      `json:"name"`
+	CountryID          pgtype.Int8 `json:"country_id"`
+	LegalDocumentID    pgtype.Int8 `json:"legal_document_id"`
+	DateOfBirth        pgtype.Date `json:"date_of_birth"`
+	PlaceOfBirth       pgtype.Text `json:"place_of_birth"`
+	IdentificationType pgtype.Text `json:"identification_type"`
+	IdentificationNo   pgtype.Text `json:"identification_no"`
+	Address            pgtype.Text `json:"address"`
+	Reason             pgtype.Text `json:"reason"`
+	DesignatedDate     pgtype.Date `json:"designated_date"`
+	DelistedDate       pgtype.Date `json:"delisted_date"`
+	Status             string      `json:"status"`
+	UpdatedBy          pgtype.Int8 `json:"updated_by"`
+	ID                 int64       `json:"id"`
 }
 
 func (q *Queries) UpdateDesignatedEntity(ctx context.Context, arg UpdateDesignatedEntityParams) (DesignatedEntity, error) {
@@ -530,6 +542,7 @@ func (q *Queries) UpdateDesignatedEntity(ctx context.Context, arg UpdateDesignat
 		arg.LegalDocumentID,
 		arg.DateOfBirth,
 		arg.PlaceOfBirth,
+		arg.IdentificationType,
 		arg.IdentificationNo,
 		arg.Address,
 		arg.Reason,
@@ -560,6 +573,7 @@ func (q *Queries) UpdateDesignatedEntity(ctx context.Context, arg UpdateDesignat
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.IdentificationType,
 	)
 	return i, err
 }

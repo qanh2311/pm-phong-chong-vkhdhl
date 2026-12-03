@@ -1,4 +1,3 @@
-
 package repositories
 
 import (
@@ -44,6 +43,7 @@ func toDesignatedEntityResponse(
 	legalDocumentTitle pgtype.Text,
 	dateOfBirth pgtype.Date,
 	placeOfBirth pgtype.Text,
+	identificationType pgtype.Text,
 	identificationNo pgtype.Text,
 	address pgtype.Text,
 	reason pgtype.Text,
@@ -65,6 +65,7 @@ func toDesignatedEntityResponse(
 		LegalDocumentTitle: textToPointer(legalDocumentTitle),
 		DateOfBirth:        dateToPointer(dateOfBirth),
 		PlaceOfBirth:       textToPointer(placeOfBirth),
+		IdentificationType: textToPointer(identificationType),
 		IdentificationNo:   textToPointer(identificationNo),
 		Address:            textToPointer(address),
 		Reason:             textToPointer(reason),
@@ -173,6 +174,7 @@ func (repo *DesignatedEntityRepository) List(
 			row.LegalDocumentTitle,
 			row.DateOfBirth,
 			row.PlaceOfBirth,
+			row.IdentificationType,
 			row.IdentificationNo,
 			row.Address,
 			row.Reason,
@@ -238,6 +240,7 @@ func (repo *DesignatedEntityRepository) GetByID(
 		row.LegalDocumentTitle,
 		row.DateOfBirth,
 		row.PlaceOfBirth,
+		row.IdentificationType,
 		row.IdentificationNo,
 		row.Address,
 		row.Reason,
@@ -264,6 +267,7 @@ func (repo *DesignatedEntityRepository) Create(
 	legalDocumentID := nullableInt64(input.LegalDocumentID)
 
 	placeOfBirth := nullableText(input.PlaceOfBirth)
+	identificationType := nullableText(input.IdentificationType)
 	identificationNo := nullableText(input.IdentificationNo)
 	address := nullableText(input.Address)
 	reason := nullableText(input.Reason)
@@ -296,20 +300,21 @@ func (repo *DesignatedEntityRepository) Create(
 	created, err := queries.CreateDesignatedEntity(
 		ctx,
 		db.CreateDesignatedEntityParams{
-			EntityType:       input.EntityType,
-			ActivityType:     input.ActivityType,
-			Name:             input.Name,
-			CountryID:        countryID,
-			LegalDocumentID:  legalDocumentID,
-			DateOfBirth:      dateOfBirth,
-			PlaceOfBirth:     placeOfBirth,
-			IdentificationNo: identificationNo,
-			Address:          address,
-			Reason:           reason,
-			DesignatedDate:   designatedDate,
-			DelistedDate:     delistedDate,
-			Status:           input.Status,
-			CreatedBy:        nullableInt64(createdBy),
+			EntityType:         input.EntityType,
+			ActivityType:       input.ActivityType,
+			Name:               input.Name,
+			CountryID:          countryID,
+			LegalDocumentID:    legalDocumentID,
+			DateOfBirth:        dateOfBirth,
+			PlaceOfBirth:       placeOfBirth,
+			IdentificationType: identificationType,
+			IdentificationNo:   identificationNo,
+			Address:            address,
+			Reason:             reason,
+			DesignatedDate:     designatedDate,
+			DelistedDate:       delistedDate,
+			Status:             input.Status,
+			CreatedBy:          nullableInt64(createdBy),
 		},
 	)
 	if err != nil {
@@ -343,6 +348,7 @@ func (repo *DesignatedEntityRepository) Create(
 		row.LegalDocumentTitle,
 		row.DateOfBirth,
 		row.PlaceOfBirth,
+		row.IdentificationType,
 		row.IdentificationNo,
 		row.Address,
 		row.Reason,
@@ -377,6 +383,7 @@ func (repo *DesignatedEntityRepository) Update(
 	legalDocumentID := nullableInt64(input.LegalDocumentID)
 
 	placeOfBirth := nullableText(input.PlaceOfBirth)
+	identificationType := nullableText(input.IdentificationType)
 	identificationNo := nullableText(input.IdentificationNo)
 	address := nullableText(input.Address)
 	reason := nullableText(input.Reason)
@@ -415,21 +422,22 @@ func (repo *DesignatedEntityRepository) Update(
 	_, err = queries.UpdateDesignatedEntity(
 		ctx,
 		db.UpdateDesignatedEntityParams{
-			EntityType:       input.EntityType,
-			ActivityType:     input.ActivityType,
-			Name:             input.Name,
-			CountryID:        countryID,
-			LegalDocumentID:  legalDocumentID,
-			DateOfBirth:      dateOfBirth,
-			PlaceOfBirth:     placeOfBirth,
-			IdentificationNo: identificationNo,
-			Address:          address,
-			Reason:           reason,
-			DesignatedDate:   designatedDate,
-			DelistedDate:     delistedDate,
-			Status:           input.Status,
-			UpdatedBy:        nullableInt64(updatedBy),
-			ID:               id,
+			EntityType:         input.EntityType,
+			ActivityType:       input.ActivityType,
+			Name:               input.Name,
+			CountryID:          countryID,
+			LegalDocumentID:    legalDocumentID,
+			DateOfBirth:        dateOfBirth,
+			PlaceOfBirth:       placeOfBirth,
+			IdentificationType: identificationType,
+			IdentificationNo:   identificationNo,
+			Address:            address,
+			Reason:             reason,
+			DesignatedDate:     designatedDate,
+			DelistedDate:       delistedDate,
+			Status:             input.Status,
+			UpdatedBy:          nullableInt64(updatedBy),
+			ID:                 id,
 		},
 	)
 	if err != nil {
@@ -467,6 +475,7 @@ func (repo *DesignatedEntityRepository) Update(
 		row.LegalDocumentTitle,
 		row.DateOfBirth,
 		row.PlaceOfBirth,
+		row.IdentificationType,
 		row.IdentificationNo,
 		row.Address,
 		row.Reason,
