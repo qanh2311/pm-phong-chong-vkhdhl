@@ -427,6 +427,32 @@ func validateDesignatedEntityInput(
 		return fmt.Errorf("Country ID không hợp lệ")
 	}
 
+	if countryID == nil {
+		if entityType == models.DesignatedEntityTypeIndividual {
+			return fmt.Errorf("Quốc gia/quốc tịch không được để trống")
+		}
+		return fmt.Errorf("Quốc gia đăng ký không được để trống")
+	}
+
+	if dateOfBirth == nil || strings.TrimSpace(*dateOfBirth) == "" {
+		if entityType == models.DesignatedEntityTypeIndividual {
+			return fmt.Errorf("Ngày sinh không được để trống")
+		}
+	}
+
+	if placeOfBirth == nil || strings.TrimSpace(*placeOfBirth) == "" {
+		if entityType == models.DesignatedEntityTypeIndividual {
+			return fmt.Errorf("Nơi sinh không được để trống")
+		}
+	}
+
+	if identificationNo == nil || strings.TrimSpace(*identificationNo) == "" {
+		if entityType == models.DesignatedEntityTypeIndividual {
+			return fmt.Errorf("Số CCCD/hộ chiếu không được để trống")
+		}
+		return fmt.Errorf("Số đăng ký kinh doanh không được để trống")
+	}
+
 	if legalDocumentID != nil && *legalDocumentID <= 0 {
 		return fmt.Errorf("Legal document ID không hợp lệ")
 	}
@@ -447,6 +473,23 @@ func validateDesignatedEntityInput(
 
 		if _, err := time.Parse("2006-01-02", *field.value); err != nil {
 			return fmt.Errorf("%s không hợp lệ, định dạng phải là YYYY-MM-DD", field.name)
+		}
+	}
+
+	if dateOfBirth != nil && *dateOfBirth != "" {
+		birthDate, _ := time.Parse("2006-01-02", *dateOfBirth)
+		if birthDate.After(time.Now()) {
+			return fmt.Errorf("Ngày sinh không được là ngày trong tương lai")
+		}
+	}
+
+	if designatedDate != nil && delistedDate != nil &&
+		*designatedDate != "" && *delistedDate != "" {
+		designated, _ := time.Parse("2006-01-02", *designatedDate)
+		delisted, _ := time.Parse("2006-01-02", *delistedDate)
+
+		if delisted.Before(designated) {
+			return fmt.Errorf("Ngày gỡ chỉ định không được trước ngày chỉ định")
 		}
 	}
 
@@ -501,8 +544,9 @@ func isValidDesignatedEntityType(value string) bool {
 
 func isValidDesignatedEntityActivityType(value string) bool {
 	switch value {
-	case models.DesignatedEntityActivityTypeSanctioned,
-		models.DesignatedEntityActivityTypeProhibited:
+	case models.DesignatedEntityActivityTypeProliferation,
+		models.DesignatedEntityActivityTypeFinancing,
+		models.DesignatedEntityActivityTypeBoth:
 		return true
 	default:
 		return false

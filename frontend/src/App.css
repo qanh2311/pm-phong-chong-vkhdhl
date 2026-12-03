@@ -1681,3 +1681,209 @@ button {
     grid-template-columns: 1fr;
   }
 }
+
+/* Danh sách cá nhân, tổ chức bị chỉ định */
+.designated-filters {
+  align-items: flex-end;
+}
+
+.designated-filters .filter-field {
+  max-width: 220px;
+}
+
+.designated-table {
+  min-width: 980px;
+}
+
+.entity-name-button {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--mil-primary);
+  font-weight: 700;
+  text-align: left;
+}
+
+.entity-name-button:hover {
+  text-decoration: underline;
+}
+
+.entity-subtext {
+  display: block;
+  margin-top: 3px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.activity-badge {
+  display: inline-flex;
+  padding: 5px 8px;
+  border: 1px solid var(--mil-gold-border);
+  border-radius: 999px;
+  background: var(--mil-gold-soft);
+  color: var(--mil-gold-text);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.entity-detail-panel {
+  margin-top: 18px;
+  padding: 22px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--bg-subtle);
+}
+
+.entity-detail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.entity-detail-header h3 {
+  margin: 0;
+}
+
+.entity-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.entity-detail-grid div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 68px;
+  padding: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: white;
+}
+
+.entity-detail-grid span,
+.alias-list > span {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.entity-detail-grid strong {
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.detail-grid-wide {
+  grid-column: 1 / -1;
+}
+
+.alias-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: white;
+}
+
+.alias-list > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.alias-chip {
+  display: inline-flex;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: #edf3ef;
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.designated-modal .entry-form {
+  margin: 0;
+}
+
+.designated-modal .designated-form {
+  max-width: 820px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  background: white;
+}
+
+.entity-form-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.entity-form-header h3 {
+  margin-bottom: 5px;
+}
+
+.entity-form-header p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.entity-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.entity-form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.entity-form-grid .field-invalid,
+.entity-form-grid input.field-invalid,
+.entity-form-grid select.field-invalid,
+.entity-form-grid textarea.field-invalid {
+  border-color: #b42318;
+  box-shadow: 0 0 0 3px rgba(180, 35, 24, 0.12);
+}
+
+.field-validation-error {
+  color: #b42318;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.entity-grid-wide {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 760px) {
+  .designated-filters .filter-field {
+    max-width: none;
+  }
+
+  .entity-detail-grid,
+  .entity-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .detail-grid-wide,
+  .entity-grid-wide {
+    grid-column: auto;
+  }
+
+  .designated-modal {
+    align-items: flex-start;
+  }
+}

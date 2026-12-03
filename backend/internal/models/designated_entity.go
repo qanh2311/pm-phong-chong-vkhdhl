@@ -15,8 +15,9 @@ const (
 
 // Loại hoạt động.
 const (
-	DesignatedEntityActivityTypeSanctioned = "sanctioned"
-	DesignatedEntityActivityTypeProhibited = "prohibited"
+	DesignatedEntityActivityTypeProliferation = "proliferation"
+	DesignatedEntityActivityTypeFinancing     = "financing"
+	DesignatedEntityActivityTypeBoth          = "both"
 )
 
 // Trạng thái đối tượng.

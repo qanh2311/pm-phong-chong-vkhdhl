@@ -23,6 +23,7 @@ import CountriesPage from "./pages/CountriesPage";
 import LegalDocTypesPage from "./pages/legal/LegalDocTypesPage";
 import IssuingAuthoritiesPage from "./pages/legal/IssuingAuthoritiesPage";
 import LegalDocumentsPage from "./pages/legal/LegalDocumentsPage";
+import DesignatedEntitiesPage from "./pages/DesignatedEntitiesPage";
 
 import LoginPage, { type LoginUser } from "./pages/LoginPage";
 
@@ -40,6 +41,7 @@ const pageRoutes: Record<string, string> = {
   "legal-doc-types": "/legal-doc-types",
   "issuing-authorities": "/issuing-authorities",
   "legal-documents": "/legal-documents",
+  "designated-entities": "/designated-entities",
 };
 
 const pageTitles: Record<string, string> = {
@@ -54,6 +56,7 @@ const pageTitles: Record<string, string> = {
   "legal-doc-types": "Loại văn bản pháp lý",
   "issuing-authorities": "Cơ quan ban hành",
   "legal-documents": "Quản lý văn bản pháp lý",
+  "designated-entities": "Danh sách cá nhân, tổ chức bị chỉ định",
 };
 
 function readStoredUser(): LoginUser | null {
@@ -257,6 +260,24 @@ function App() {
           <Route
             path="legal-documents/:id/files/new"
             element={<LegalDocumentsPage />}
+          />
+
+          {/* Designated entities */}
+          <Route
+            path="designated-entities"
+            element={<DesignatedEntitiesPage />}
+          />
+          <Route
+            path="designated-entities/new"
+            element={<DesignatedEntitiesPage />}
+          />
+          <Route
+            path="designated-entities/:id"
+            element={<DesignatedEntitiesPage />}
+          />
+          <Route
+            path="designated-entities/:id/edit"
+            element={<DesignatedEntitiesPage />}
           />
 
           {/* 404 */}

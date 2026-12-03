@@ -128,6 +128,16 @@ func main() {
 		"uploads/legal-documents",
 	)
 
+	// 4.12 - UC10: Quản lý đối tượng bị chỉ định
+designatedEntityRepo := repositories.NewDesignatedEntityRepository(
+	queries,
+	pool,
+)
+
+designatedEntityHandler := handlers.NewDesignatedEntityHandler(
+	designatedEntityRepo,
+)
+
 	// =====================================
 	// 5. KHỞI TẠO HTTP ROUTER
 	// =====================================
@@ -634,6 +644,50 @@ func main() {
 			http.HandlerFunc(legalDocumentFileHandler.Delete),
 		),
 	)
+
+	// =====================================
+// UC10 - QUẢN LÝ ĐỐI TƯỢNG BỊ CHỈ ĐỊNH
+// =====================================
+
+// GET - Danh sách đối tượng
+mux.Handle(
+	"GET /api/designated-entities",
+	authHandler.RequireAuth(
+		http.HandlerFunc(designatedEntityHandler.List),
+	),
+)
+
+// GET - Chi tiết đối tượng
+mux.Handle(
+	"GET /api/designated-entities/{id}",
+	authHandler.RequireAuth(
+		http.HandlerFunc(designatedEntityHandler.Get),
+	),
+)
+
+// POST - Thêm đối tượng
+mux.Handle(
+	"POST /api/designated-entities",
+	authHandler.RequireAuth(
+		http.HandlerFunc(designatedEntityHandler.Create),
+	),
+)
+
+// PUT - Cập nhật đối tượng
+mux.Handle(
+	"PUT /api/designated-entities/{id}",
+	authHandler.RequireAuth(
+		http.HandlerFunc(designatedEntityHandler.Update),
+	),
+)
+
+// DELETE - Xóa mềm đối tượng
+mux.Handle(
+	"DELETE /api/designated-entities/{id}",
+	authHandler.RequireAuth(
+		http.HandlerFunc(designatedEntityHandler.Delete),
+	),
+)
 	// =====================================
 	// 10. KHỞI ĐỘNG HTTP SERVER
 	// =====================================
