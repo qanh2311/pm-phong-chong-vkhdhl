@@ -123,6 +123,57 @@ WHERE id = sqlc.arg(id)::bigint
 FOR UPDATE;
 
 
+-- name: GetDesignatedEntityCountryForShare :one
+SELECT id
+FROM country
+WHERE id = sqlc.arg(id)::bigint
+  AND deleted_at IS NULL
+FOR SHARE;
+
+
+-- name: GetDesignatedEntityLegalDocumentForShare :one
+SELECT id, status, effective_date, expiry_date
+FROM legal_document
+WHERE id = sqlc.arg(id)::bigint
+  AND deleted_at IS NULL
+FOR SHARE;
+
+
+-- name: HasDuplicateDesignatedEntityIdentification :one
+SELECT EXISTS (
+    SELECT 1
+    FROM designated_entity
+    WHERE deleted_at IS NULL
+      AND LOWER(identification_type) = LOWER(sqlc.arg(identification_type)::text)
+      AND UPPER(REGEXP_REPLACE(identification_no, '[[:space:]]+', '', 'g'))
+          = sqlc.arg(normalized_identification_no)::text
+      AND id <> sqlc.arg(exclude_id)::bigint
+);
+
+
+-- name: GetDesignatedEntitySoftDuplicates :many
+SELECT id, name
+FROM designated_entity
+WHERE deleted_at IS NULL
+  AND id <> sqlc.arg(exclude_id)::bigint
+  AND LOWER(REGEXP_REPLACE(TRIM(name), '[[:space:]]+', ' ', 'g'))
+      = LOWER(sqlc.arg(normalized_name)::text)
+  AND (
+      (
+          sqlc.arg(entity_type)::text = 'individual'
+          AND entity_type = 'individual'
+          AND date_of_birth = sqlc.narg(date_of_birth)::date
+      )
+      OR (
+          sqlc.arg(entity_type)::text = 'organization'
+          AND entity_type = 'organization'
+          AND country_id = sqlc.narg(country_id)::bigint
+      )
+  )
+ORDER BY id
+LIMIT 10;
+
+
 -- name: CreateDesignatedEntity :one
 INSERT INTO designated_entity (
     entity_type,

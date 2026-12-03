@@ -665,6 +665,13 @@ mux.Handle(
 	),
 )
 
+mux.Handle(
+	"POST /api/designated-entities/soft-duplicates",
+	authHandler.RequireAuth(
+		http.HandlerFunc(designatedEntityHandler.CheckSoftDuplicates),
+	),
+)
+
 // POST - Thêm đối tượng
 mux.Handle(
 	"POST /api/designated-entities",

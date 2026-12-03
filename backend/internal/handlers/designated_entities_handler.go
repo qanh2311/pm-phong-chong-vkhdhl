@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"example.com/pm-phong-chong-vkhdhl/backend/internal/models"
@@ -157,6 +158,62 @@ func (h *DesignatedEntityHandler) Get(
 	}
 }
 
+// POST /api/designated-entities/soft-duplicates
+func (h *DesignatedEntityHandler) CheckSoftDuplicates(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	var input models.CheckDesignatedEntitySoftDuplicatesRequest
+	if !decodeJSONBody(w, r, &input, 1<<20) {
+		return
+	}
+
+	input.EntityType = strings.TrimSpace(input.EntityType)
+	input.Name = normalizeDesignatedEntityWhitespace(input.Name)
+	if !isValidDesignatedEntityType(input.EntityType) {
+		http.Error(w, "Vui lòng chọn loại đối tượng", http.StatusBadRequest)
+		return
+	}
+	if input.ExcludeID < 0 {
+		http.Error(w, "ID không hợp lệ", http.StatusBadRequest)
+		return
+	}
+	if err := validateDesignatedEntityName(input.Name); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if input.CountryID == nil || *input.CountryID <= 0 {
+		http.Error(w, "Vui lòng chọn quốc gia", http.StatusBadRequest)
+		return
+	}
+
+	if input.EntityType == models.DesignatedEntityTypeIndividual {
+		if input.DateOfBirth == nil {
+			http.Error(w, "Vui lòng nhập ngày sinh", http.StatusBadRequest)
+			return
+		}
+		if _, err := time.Parse("2006-01-02", *input.DateOfBirth); err != nil {
+			http.Error(w, "Ngày sinh không hợp lệ", http.StatusBadRequest)
+			return
+		}
+	} else if input.CountryID == nil || *input.CountryID <= 0 {
+		http.Error(w, "Vui lòng chọn quốc gia", http.StatusBadRequest)
+		return
+	}
+
+	matches, err := h.repo.FindSoftDuplicates(r.Context(), input)
+	if err != nil {
+		log.Printf("CheckDesignatedEntitySoftDuplicates: %v", err)
+		http.Error(w, "Có lỗi hệ thống, vui lòng thử lại", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(matches); err != nil {
+		log.Printf("Encode designated entity soft duplicates: %v", err)
+	}
+}
+
 // ==========================================
 // POST /api/designated-entities
 // ==========================================
@@ -176,6 +233,9 @@ func (h *DesignatedEntityHandler) Create(
 		&input.ActivityType,
 		&input.Name,
 		&input.Status,
+		&input.DateOfBirth,
+		&input.DesignatedDate,
+		&input.DelistedDate,
 		&input.PlaceOfBirth,
 		&input.IdentificationType,
 		&input.IdentificationNo,
@@ -254,6 +314,9 @@ func (h *DesignatedEntityHandler) Update(
 		&input.ActivityType,
 		&input.Name,
 		&input.Status,
+		&input.DateOfBirth,
+		&input.DesignatedDate,
+		&input.DelistedDate,
 		&input.PlaceOfBirth,
 		&input.IdentificationType,
 		&input.IdentificationNo,
@@ -356,6 +419,9 @@ func normalizeDesignatedEntityInput(
 	activityType *string,
 	name *string,
 	status *string,
+	dateOfBirth **string,
+	designatedDate **string,
+	delistedDate **string,
 	placeOfBirth **string,
 	identificationType **string,
 	identificationNo **string,
@@ -365,23 +431,41 @@ func normalizeDesignatedEntityInput(
 ) {
 	*entityType = strings.TrimSpace(*entityType)
 	*activityType = strings.TrimSpace(*activityType)
-	*name = strings.TrimSpace(*name)
+	*name = normalizeDesignatedEntityWhitespace(*name)
 	*status = strings.TrimSpace(*status)
 
+	*dateOfBirth = normalizedNullableText(*dateOfBirth)
+	*designatedDate = normalizedNullableText(*designatedDate)
+	*delistedDate = normalizedNullableText(*delistedDate)
 	*placeOfBirth = normalizedNullableText(*placeOfBirth)
 	*identificationType = normalizedNullableText(*identificationType)
 	*identificationNo = normalizedNullableText(*identificationNo)
+	if *identificationNo != nil {
+		normalized := normalizeDesignatedEntityIdentificationNumber(**identificationNo)
+		*identificationNo = &normalized
+	}
 	*address = normalizedNullableText(*address)
 	*reason = normalizedNullableText(*reason)
 
+	if *entityType == models.DesignatedEntityTypeOrganization {
+		*dateOfBirth = nil
+		*placeOfBirth = nil
+	}
+
 	normalizedAliases := make([]string, 0, len(*aliases))
+	seenAliases := make(map[string]struct{}, len(*aliases))
 
 	for _, alias := range *aliases {
-		alias = strings.TrimSpace(alias)
+		alias = normalizeDesignatedEntityWhitespace(alias)
 		if alias == "" {
 			continue
 		}
 
+		key := strings.ToLower(alias)
+		if _, exists := seenAliases[key]; exists {
+			continue
+		}
+		seenAliases[key] = struct{}{}
 		normalizedAliases = append(normalizedAliases, alias)
 	}
 
@@ -410,137 +494,244 @@ func validateDesignatedEntityInput(
 	aliases []string,
 ) error {
 	if !isValidDesignatedEntityType(entityType) {
-		return fmt.Errorf("loại đối tượng không hợp lệ")
+		return fmt.Errorf("Vui lòng chọn loại đối tượng")
 	}
 
 	if !isValidDesignatedEntityActivityType(activityType) {
-		return fmt.Errorf("loại hoạt động không hợp lệ")
+		return fmt.Errorf("Vui lòng chọn loại hoạt động")
 	}
 
 	if !isValidDesignatedEntityStatus(status) {
-		return fmt.Errorf("trạng thái đối tượng không hợp lệ")
+		return fmt.Errorf("Vui lòng chọn trạng thái")
 	}
 
-	nameLength := utf8.RuneCountInString(name)
-	if nameLength == 0 {
-		return fmt.Errorf("tên đối tượng không được để trống")
-	}
-	if nameLength > 255 {
-		return fmt.Errorf("tên đối tượng không được vượt quá 255 ký tự")
+	if err := validateDesignatedEntityName(name); err != nil {
+		return err
 	}
 
-	if countryID != nil && *countryID <= 0 {
-		return fmt.Errorf("Country ID không hợp lệ")
-	}
-
-	if countryID == nil {
-		if entityType == models.DesignatedEntityTypeIndividual {
-			return fmt.Errorf("Quốc gia/quốc tịch không được để trống")
-		}
-		return fmt.Errorf("Quốc gia đăng ký không được để trống")
-	}
-
-	if dateOfBirth == nil || strings.TrimSpace(*dateOfBirth) == "" {
-		if entityType == models.DesignatedEntityTypeIndividual {
-			return fmt.Errorf("Ngày sinh không được để trống")
-		}
-	}
-
-	if placeOfBirth == nil || strings.TrimSpace(*placeOfBirth) == "" {
-		if entityType == models.DesignatedEntityTypeIndividual {
-			return fmt.Errorf("Nơi sinh không được để trống")
-		}
-	}
-
-	if identificationNo == nil || strings.TrimSpace(*identificationNo) == "" {
-		if entityType == models.DesignatedEntityTypeIndividual {
-			return fmt.Errorf("Số CCCD/hộ chiếu không được để trống")
-		}
-		return fmt.Errorf("Số đăng ký kinh doanh không được để trống")
+	if countryID == nil || *countryID <= 0 {
+		return fmt.Errorf("Vui lòng chọn quốc gia")
 	}
 
 	if legalDocumentID != nil && *legalDocumentID <= 0 {
-		return fmt.Errorf("Legal document ID không hợp lệ")
+		return fmt.Errorf("Văn bản pháp lý không hợp lệ")
 	}
 
-	dateFields := []struct {
-		name  string
-		value *string
-	}{
-		{name: "Ngày sinh", value: dateOfBirth},
-		{name: "Ngày chỉ định", value: designatedDate},
-		{name: "Ngày gỡ chỉ định", value: delistedDate},
+	if designatedDate == nil {
+		return fmt.Errorf("Ngày chỉ định không hợp lệ")
+	}
+	if _, err := time.Parse("2006-01-02", *designatedDate); err != nil ||
+		*designatedDate > time.Now().Format("2006-01-02") {
+		return fmt.Errorf("Ngày chỉ định không hợp lệ")
 	}
 
-	for _, field := range dateFields {
-		if field.value == nil || strings.TrimSpace(*field.value) == "" {
-			continue
+	if entityType == models.DesignatedEntityTypeIndividual {
+		if dateOfBirth == nil {
+			return fmt.Errorf("Vui lòng nhập ngày sinh")
 		}
-
-		if _, err := time.Parse("2006-01-02", *field.value); err != nil {
-			return fmt.Errorf("%s không hợp lệ, định dạng phải là YYYY-MM-DD", field.name)
+		if _, err := time.Parse("2006-01-02", *dateOfBirth); err != nil {
+			return fmt.Errorf("Ngày sinh không hợp lệ")
 		}
-	}
-
-	if dateOfBirth != nil && *dateOfBirth != "" {
-		birthDate, _ := time.Parse("2006-01-02", *dateOfBirth)
-		if birthDate.After(time.Now()) {
-			return fmt.Errorf("Ngày sinh không được là ngày trong tương lai")
+		today := time.Now()
+		if *dateOfBirth > today.Format("2006-01-02") {
+			return fmt.Errorf("Ngày sinh không được ở tương lai")
+		}
+		if *dateOfBirth < today.AddDate(-120, 0, 0).Format("2006-01-02") {
+			return fmt.Errorf("Tuổi không được vượt quá 120 năm")
 		}
 	}
 
-	if designatedDate != nil && delistedDate != nil &&
-		*designatedDate != "" && *delistedDate != "" {
-		designated, _ := time.Parse("2006-01-02", *designatedDate)
-		delisted, _ := time.Parse("2006-01-02", *delistedDate)
-
-		if delisted.Before(designated) {
-			return fmt.Errorf("Ngày gỡ chỉ định không được trước ngày chỉ định")
+	if entityType == models.DesignatedEntityTypeIndividual {
+		placeLength := 0
+		if placeOfBirth != nil {
+			placeLength = utf8.RuneCountInString(*placeOfBirth)
+		}
+		if placeLength < 2 || placeLength > 255 {
+			return fmt.Errorf("Nơi sinh phải từ 2–255 ký tự")
 		}
 	}
 
-	if status == models.DesignatedEntityStatusDelisted &&
-		(delistedDate == nil || strings.TrimSpace(*delistedDate) == "") {
-		return fmt.Errorf("Đối tượng đã gỡ chỉ định phải có ngày gỡ chỉ định")
+	if err := validateDesignatedEntityIdentification(
+		entityType,
+		identificationType,
+		identificationNo,
+	); err != nil {
+		return err
 	}
 
-	if status == models.DesignatedEntityStatusActive &&
-		delistedDate != nil && strings.TrimSpace(*delistedDate) != "" {
-		return fmt.Errorf("Đối tượng đang có hiệu lực không được có ngày gỡ chỉ định")
+	if status == models.DesignatedEntityStatusDelisted {
+		if delistedDate == nil {
+			return fmt.Errorf("Ngày gỡ phải sau ngày chỉ định")
+		}
+		if _, err := time.Parse("2006-01-02", *delistedDate); err != nil ||
+			*delistedDate < *designatedDate {
+			return fmt.Errorf("Ngày gỡ phải sau ngày chỉ định")
+		}
+	} else if delistedDate != nil {
+		return fmt.Errorf("Ngày gỡ chỉ được nhập khi trạng thái đã gỡ chỉ định")
 	}
 
-	if placeOfBirth != nil && utf8.RuneCountInString(*placeOfBirth) > 255 {
-		return fmt.Errorf("Nơi sinh không được vượt quá 255 ký tự")
+	if address != nil && utf8.RuneCountInString(*address) > 500 {
+		return fmt.Errorf("Địa chỉ tối đa 500 ký tự")
 	}
-
-	if identificationType != nil && utf8.RuneCountInString(*identificationType) > 50 {
-		return fmt.Errorf("Loại giấy tờ không được vượt quá 50 ký tự")
+	if reason != nil && utf8.RuneCountInString(*reason) > 1000 {
+		return fmt.Errorf("Lý do tối đa 1000 ký tự")
 	}
-
-	if identificationType != nil &&
-		!isValidDesignatedEntityIdentificationType(entityType, *identificationType) {
-		return fmt.Errorf("Loại giấy tờ không hợp lệ")
+	if len(aliases) > 20 {
+		return fmt.Errorf("Tối đa 20 bí danh")
 	}
-
-	if identificationNo != nil && utf8.RuneCountInString(*identificationNo) > 100 {
-		return fmt.Errorf("Số giấy tờ không được vượt quá 100 ký tự")
-	}
-
-	if address != nil && utf8.RuneCountInString(*address) > 2000 {
-		return fmt.Errorf("Địa chỉ không được vượt quá 2000 ký tự")
-	}
-
-	if reason != nil && utf8.RuneCountInString(*reason) > 5000 {
-		return fmt.Errorf("Lý do không được vượt quá 5000 ký tự")
-	}
-
+	seenAliases := make(map[string]struct{}, len(aliases))
 	for _, alias := range aliases {
 		if utf8.RuneCountInString(alias) > 255 {
-			return fmt.Errorf("Bí danh không được vượt quá 255 ký tự")
+			return fmt.Errorf("Mỗi dòng 1 bí danh, tối đa 255 ký tự")
 		}
+		if strings.EqualFold(alias, name) {
+			return fmt.Errorf("Bí danh không được trùng tên đối tượng")
+		}
+		key := strings.ToLower(alias)
+		if _, exists := seenAliases[key]; exists {
+			return fmt.Errorf("Bí danh bị trùng")
+		}
+		seenAliases[key] = struct{}{}
 	}
 
 	return nil
+}
+
+func validateDesignatedEntityName(name string) error {
+	nameLength := utf8.RuneCountInString(name)
+	if nameLength < 2 || nameLength > 255 || !hasUnicodeLetter(name) {
+		return fmt.Errorf("Tên phải từ 2–255 ký tự và chứa chữ cái")
+	}
+	for _, character := range name {
+		if !unicode.IsLetter(character) && !unicode.IsNumber(character) &&
+			!unicode.IsSpace(character) && !strings.ContainsRune(".,-'&()", character) {
+			return fmt.Errorf("Tên phải từ 2–255 ký tự và chứa chữ cái")
+		}
+	}
+	return nil
+}
+
+func validateDesignatedEntityIdentification(
+	entityType string,
+	identificationType *string,
+	identificationNo *string,
+) error {
+	if identificationType == nil {
+		return fmt.Errorf("Vui lòng chọn loại giấy tờ")
+	}
+	if identificationNo == nil || *identificationNo == "" {
+		return fmt.Errorf("Vui lòng nhập số giấy tờ")
+	}
+	if !isValidDesignatedEntityIdentificationType(entityType, *identificationType) {
+		return fmt.Errorf("Loại giấy tờ không phù hợp với loại đối tượng")
+	}
+	if !isValidDesignatedEntityIdentificationNumber(entityType, *identificationType, *identificationNo) {
+		return fmt.Errorf("Số giấy tờ không đúng định dạng")
+	}
+	return nil
+}
+
+func normalizeDesignatedEntityWhitespace(value string) string {
+	return strings.Join(strings.Fields(value), " ")
+}
+
+func normalizeDesignatedEntityIdentificationNumber(value string) string {
+	return strings.ToUpper(strings.Map(func(character rune) rune {
+		if unicode.IsSpace(character) {
+			return -1
+		}
+		return character
+	}, value))
+}
+
+func hasUnicodeLetter(value string) bool {
+	for _, character := range value {
+		if unicode.IsLetter(character) {
+			return true
+		}
+	}
+	return false
+}
+
+func isValidDesignatedEntityIdentificationNumber(entityType, identificationType, value string) bool {
+	switch entityType {
+	case models.DesignatedEntityTypeIndividual:
+		switch identificationType {
+		case models.DesignatedEntityIdentificationTypeNationalID:
+			return isASCIIDigits(value, 12)
+		case models.DesignatedEntityIdentificationTypeIdentityCard:
+			return isASCIIDigits(value, 9) || isASCIIDigits(value, 12)
+		case models.DesignatedEntityIdentificationTypePassport:
+			return isASCIIAlphaNumeric(value, 6, 15)
+		case models.DesignatedEntityIdentificationTypeOtherNationalID,
+			models.DesignatedEntityIdentificationTypeOther:
+			return isUnicodeIdentifier(value, 4, 30, false)
+		}
+	case models.DesignatedEntityTypeOrganization:
+		switch identificationType {
+		case models.DesignatedEntityIdentificationTypeTaxID,
+			models.DesignatedEntityIdentificationTypeBusinessID:
+			return isOrganizationTaxNumber(value)
+		case models.DesignatedEntityIdentificationTypeBusinessRegistration,
+			models.DesignatedEntityIdentificationTypeEstablishmentLicense,
+			models.DesignatedEntityIdentificationTypeOrganizationReg,
+			models.DesignatedEntityIdentificationTypeOther:
+			return isUnicodeIdentifier(value, 4, 50, true)
+		}
+	}
+	return false
+}
+
+func isASCIIDigits(value string, length int) bool {
+	if len(value) != length {
+		return false
+	}
+	for _, character := range value {
+		if character < '0' || character > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func isASCIIAlphaNumeric(value string, minLength, maxLength int) bool {
+	if len(value) < minLength || len(value) > maxLength {
+		return false
+	}
+	for _, character := range value {
+		if (character < 'A' || character > 'Z') &&
+			(character < '0' || character > '9') {
+			return false
+		}
+	}
+	return true
+}
+
+func isUnicodeIdentifier(value string, minLength, maxLength int, allowPeriod bool) bool {
+	length := utf8.RuneCountInString(value)
+	if length < minLength || length > maxLength {
+		return false
+	}
+	for _, character := range value {
+		if unicode.IsLetter(character) || unicode.IsNumber(character) ||
+			character == '-' || character == '/' ||
+			(allowPeriod && character == '.') {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+func isOrganizationTaxNumber(value string) bool {
+	if isASCIIDigits(value, 10) {
+		return true
+	}
+	return len(value) == 14 &&
+		isASCIIDigits(value[:10], 10) &&
+		value[10] == '-' &&
+		isASCIIDigits(value[11:], 3)
 }
 
 // ==========================================
@@ -624,6 +815,21 @@ func writeDesignatedEntityDatabaseError(
 	w http.ResponseWriter,
 	err error,
 ) bool {
+	switch {
+	case errors.Is(err, repositories.ErrDuplicateDesignatedEntityIdentification):
+		http.Error(w, "Số giấy tờ này đã được sử dụng", http.StatusConflict)
+		return true
+	case errors.Is(err, repositories.ErrDesignatedEntityCountryNotFound):
+		http.Error(w, "Quốc gia không tồn tại", http.StatusNotFound)
+		return true
+	case errors.Is(err, repositories.ErrDesignatedEntityLegalDocumentNotFound):
+		http.Error(w, "Không tìm thấy văn bản pháp lý", http.StatusNotFound)
+		return true
+	case errors.Is(err, repositories.ErrDesignatedEntityLegalDocumentInactive):
+		http.Error(w, "Văn bản pháp lý không hợp lệ", http.StatusBadRequest)
+		return true
+	}
+
 	if errors.Is(err, pgx.ErrNoRows) {
 		http.Error(w, "Không tìm thấy dữ liệu tham chiếu", http.StatusNotFound)
 		return true

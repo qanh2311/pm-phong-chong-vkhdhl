@@ -2,6 +2,7 @@ package repositories
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -9,8 +10,16 @@ import (
 	"example.com/pm-phong-chong-vkhdhl/backend/internal/db"
 	"example.com/pm-phong-chong-vkhdhl/backend/internal/models"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+var (
+	ErrDesignatedEntityCountryNotFound         = errors.New("designated entity country not found")
+	ErrDesignatedEntityLegalDocumentNotFound   = errors.New("designated entity legal document not found")
+	ErrDesignatedEntityLegalDocumentInactive   = errors.New("designated entity legal document is inactive")
+	ErrDuplicateDesignatedEntityIdentification = errors.New("designated entity identification already exists")
 )
 
 type DesignatedEntityRepository struct {
@@ -253,6 +262,39 @@ func (repo *DesignatedEntityRepository) GetByID(
 	), nil
 }
 
+func (repo *DesignatedEntityRepository) FindSoftDuplicates(
+	ctx context.Context,
+	input models.CheckDesignatedEntitySoftDuplicatesRequest,
+) ([]models.DesignatedEntityDuplicateResponse, error) {
+	dateOfBirth, err := nullableDate(input.DateOfBirth)
+	if err != nil {
+		return nil, fmt.Errorf("invalid date_of_birth: %w", err)
+	}
+
+	rows, err := repo.queries.GetDesignatedEntitySoftDuplicates(
+		ctx,
+		db.GetDesignatedEntitySoftDuplicatesParams{
+			ExcludeID:      input.ExcludeID,
+			NormalizedName: input.Name,
+			EntityType:     input.EntityType,
+			DateOfBirth:    dateOfBirth,
+			CountryID:      nullableInt64(input.CountryID),
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	result := make([]models.DesignatedEntityDuplicateResponse, 0, len(rows))
+	for _, row := range rows {
+		result = append(result, models.DesignatedEntityDuplicateResponse{
+			ID:   row.ID,
+			Name: row.Name,
+		})
+	}
+	return result, nil
+}
+
 // ==========================================
 // CREATE DESIGNATED ENTITY
 // ==========================================
@@ -295,6 +337,20 @@ func (repo *DesignatedEntityRepository) Create(
 	defer tx.Rollback(ctx)
 
 	queries := repo.queries.WithTx(tx)
+
+	if err := repo.validateReferences(ctx, queries, input.CountryID, input.LegalDocumentID); err != nil {
+		return nil, err
+	}
+	if err := lockAndCheckIdentificationDuplicate(
+		ctx,
+		tx,
+		queries,
+		input.IdentificationType,
+		input.IdentificationNo,
+		0,
+	); err != nil {
+		return nil, err
+	}
 
 	// 3. Tạo designated entity.
 	created, err := queries.CreateDesignatedEntity(
@@ -418,6 +474,20 @@ func (repo *DesignatedEntityRepository) Update(
 		return nil, fmt.Errorf("designated entity not found: %w", err)
 	}
 
+	if err := repo.validateReferences(ctx, queries, input.CountryID, input.LegalDocumentID); err != nil {
+		return nil, err
+	}
+	if err := lockAndCheckIdentificationDuplicate(
+		ctx,
+		tx,
+		queries,
+		input.IdentificationType,
+		input.IdentificationNo,
+		id,
+	); err != nil {
+		return nil, err
+	}
+
 	// 4. Cập nhật designated entity.
 	_, err = queries.UpdateDesignatedEntity(
 		ctx,
@@ -493,6 +563,81 @@ func (repo *DesignatedEntityRepository) Update(
 	}
 
 	return &response, nil
+}
+
+func (repo *DesignatedEntityRepository) validateReferences(
+	ctx context.Context,
+	queries *db.Queries,
+	countryID *int64,
+	legalDocumentID *int64,
+) error {
+	if countryID == nil {
+		return ErrDesignatedEntityCountryNotFound
+	}
+	if _, err := queries.GetDesignatedEntityCountryForShare(ctx, *countryID); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrDesignatedEntityCountryNotFound
+		}
+		return err
+	}
+
+	if legalDocumentID == nil {
+		return nil
+	}
+	document, err := queries.GetDesignatedEntityLegalDocumentForShare(ctx, *legalDocumentID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrDesignatedEntityLegalDocumentNotFound
+		}
+		return err
+	}
+
+	today := time.Now().Format("2006-01-02")
+	if document.Status != models.LegalDocumentStatusEffective ||
+		(document.EffectiveDate.Valid && document.EffectiveDate.Time.Format("2006-01-02") > today) ||
+		(document.ExpiryDate.Valid && document.ExpiryDate.Time.Format("2006-01-02") < today) {
+		return ErrDesignatedEntityLegalDocumentInactive
+	}
+
+	return nil
+}
+
+func lockAndCheckIdentificationDuplicate(
+	ctx context.Context,
+	tx pgx.Tx,
+	queries *db.Queries,
+	identificationType *string,
+	identificationNo *string,
+	excludeID int64,
+) error {
+	if identificationType == nil || identificationNo == nil {
+		return errors.New("identification type and number are required")
+	}
+
+	lockKey := *identificationType + "\x1f" + *identificationNo
+	if _, err := tx.Exec(
+		ctx,
+		"SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+		lockKey,
+	); err != nil {
+		return err
+	}
+
+	exists, err := queries.HasDuplicateDesignatedEntityIdentification(
+		ctx,
+		db.HasDuplicateDesignatedEntityIdentificationParams{
+			IdentificationType:         *identificationType,
+			NormalizedIdentificationNo: *identificationNo,
+			ExcludeID:                  excludeID,
+		},
+	)
+	if err != nil {
+		return err
+	}
+	if exists {
+		return ErrDuplicateDesignatedEntityIdentification
+	}
+	return nil
 }
 
 // ==========================================

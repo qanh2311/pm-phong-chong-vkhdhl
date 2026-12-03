@@ -1864,6 +1864,24 @@ button {
   line-height: 1.35;
 }
 
+.form-warning {
+  display: block;
+  padding: 12px;
+  border: 1px solid #e6c46a;
+  border-radius: 8px;
+  background: #fff8df;
+  color: #674d00;
+}
+
+.form-warning p {
+  margin: 0 0 8px;
+}
+
+.form-warning ul {
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+
 .entity-grid-wide {
   grid-column: 1 / -1;
 }

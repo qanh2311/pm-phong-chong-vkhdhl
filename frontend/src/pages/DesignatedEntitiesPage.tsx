@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { apiErrorMessage } from "../apiError";
@@ -69,7 +69,11 @@ type CatalogItem = {
   id: number;
   name: string;
   title?: string;
+  code?: string;
   is_active?: boolean;
+  status?: string;
+  effective_date?: string | null;
+  expiry_date?: string | null;
 };
 
 type EntityForm = {
@@ -138,9 +142,206 @@ function dateOnly(value: string | null) {
   return value ? value.slice(0, 10) : "—";
 }
 
+function dateTime(value: string | null) {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "—"
+    : new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeStyle: "short" }).format(date);
+}
+
 function identificationTypeLabel(entityType: EntityType, value: string | null) {
   if (!value) return "—";
   return identificationTypeOptions[entityType].find((option) => option.value === value)?.label ?? value;
+}
+
+function normalizeWhitespace(value: string) {
+  return value.trim().replace(/\s+/gu, " ");
+}
+
+function runeLength(value: string) {
+  return Array.from(value).length;
+}
+
+function normalizeIdentificationNumber(value: string) {
+  return value.replace(/\s/gu, "").toUpperCase();
+}
+
+function localDateValue(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function isValidDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00`);
+  return !Number.isNaN(date.getTime()) && localDateValue(date) === value;
+}
+
+function isActiveLegalDocument(document: CatalogItem) {
+  if (document.status !== "effective") return false;
+  const today = localDateValue();
+  return (!document.effective_date || document.effective_date.slice(0, 10) <= today)
+    && (!document.expiry_date || document.expiry_date.slice(0, 10) >= today);
+}
+
+function isValidIdentifierNumber(entityType: EntityType, type: string, value: string) {
+  if (entityType === "individual") {
+    switch (type) {
+      case "national_id":
+        return /^\d{12}$/.test(value);
+      case "identity_card":
+        return /^(?:\d{9}|\d{12})$/.test(value);
+      case "passport":
+        return /^[A-Z0-9]{6,15}$/.test(value);
+      case "other_national_id":
+      case "other":
+        return /^[\p{L}\p{N}/-]{4,30}$/u.test(value);
+      default:
+        return false;
+    }
+  }
+
+  switch (type) {
+    case "tax_id":
+    case "business_id":
+      return /^\d{10}(?:-\d{3})?$/.test(value);
+    case "business_registration":
+    case "establishment_license":
+    case "organization_registration":
+    case "other":
+      return /^[\p{L}\p{N}/.-]{4,50}$/u.test(value);
+    default:
+      return false;
+  }
+}
+
+function normalizeAliases(value: string) {
+  const aliases: string[] = [];
+  const seen = new Set<string>();
+  for (const line of value.split(/\r?\n/)) {
+    const alias = normalizeWhitespace(line);
+    const key = alias.toLowerCase();
+    if (!alias || seen.has(key)) continue;
+    seen.add(key);
+    aliases.push(alias);
+  }
+  return aliases;
+}
+
+function validateEntityForm(
+  form: EntityForm,
+  countries: CatalogItem[],
+  legalDocuments: CatalogItem[],
+): EntityFieldErrors {
+  const errors: EntityFieldErrors = {};
+  const entityTypes: EntityType[] = ["individual", "organization"];
+  const activityTypes: ActivityType[] = ["proliferation", "financing", "both"];
+  const statuses: EntityStatus[] = ["active", "delisted"];
+
+  if (!entityTypes.includes(form.entity_type)) {
+    errors.entity_type = "Vui lòng chọn loại đối tượng.";
+  }
+  if (!activityTypes.includes(form.activity_type)) {
+    errors.activity_type = "Vui lòng chọn loại hoạt động.";
+  }
+
+  const name = normalizeWhitespace(form.name);
+  if (runeLength(name) < 2 || runeLength(name) > 255
+    || !/\p{L}/u.test(name)
+    || !/^[\p{L}\p{N}\s.,\-&'()]+$/u.test(name)) {
+    errors.name = "Tên phải từ 2–255 ký tự và chứa chữ cái.";
+  }
+
+  const countryID = Number(form.country_id);
+  if (!form.country_id || !Number.isSafeInteger(countryID)
+    || !countries.some((country) => country.id === countryID)) {
+    errors.country_id = "Vui lòng chọn quốc gia.";
+  }
+  if (form.legal_document_id) {
+    const legalDocumentID = Number(form.legal_document_id);
+    if (!Number.isSafeInteger(legalDocumentID)
+      || !legalDocuments.some((document) =>
+        document.id === legalDocumentID && isActiveLegalDocument(document))) {
+      errors.legal_document_id = "Vui lòng chọn văn bản pháp lý còn hiệu lực.";
+    }
+  }
+  if (!statuses.includes(form.status)) {
+    errors.status = "Vui lòng chọn trạng thái.";
+  }
+
+  const today = localDateValue();
+  if (!form.designated_date || !isValidDate(form.designated_date)
+    || form.designated_date > today) {
+    errors.designated_date = "Ngày chỉ định không hợp lệ.";
+  }
+  if (form.status === "delisted") {
+    if (!form.delisted_date || !isValidDate(form.delisted_date)
+      || form.delisted_date < form.designated_date) {
+      errors.delisted_date = "Ngày gỡ phải sau ngày chỉ định.";
+    }
+  } else if (form.delisted_date) {
+    errors.delisted_date = "Ngày gỡ chỉ được nhập khi trạng thái đã gỡ chỉ định.";
+  }
+
+  if (form.entity_type === "individual") {
+    if (!form.date_of_birth || !isValidDate(form.date_of_birth)) {
+      errors.date_of_birth = "Ngày sinh không hợp lệ.";
+    } else {
+      const oldest = new Date();
+      oldest.setFullYear(oldest.getFullYear() - 120);
+      if (form.date_of_birth > today) {
+        errors.date_of_birth = "Ngày sinh không được ở tương lai.";
+      } else if (form.date_of_birth < localDateValue(oldest)) {
+        errors.date_of_birth = "Tuổi không được vượt quá 120 năm.";
+      }
+    }
+    const placeOfBirth = normalizeWhitespace(form.place_of_birth);
+    if (runeLength(placeOfBirth) < 2 || runeLength(placeOfBirth) > 255) {
+      errors.place_of_birth = "Nơi sinh phải từ 2–255 ký tự.";
+    }
+  }
+
+  const identificationType = form.identification_type.trim();
+  const validTypes = identificationTypeOptions[form.entity_type] ?? [];
+  if (!identificationType) {
+    errors.identification_type = "Vui lòng chọn loại giấy tờ.";
+  } else if (!validTypes.some((option) => option.value === identificationType)) {
+    errors.identification_type = "Loại giấy tờ không phù hợp với loại đối tượng.";
+  }
+  const identificationNo = normalizeIdentificationNumber(form.identification_no);
+  if (!identificationNo) {
+    errors.identification_no = "Vui lòng nhập số giấy tờ.";
+  } else if (identificationType
+    && !isValidIdentifierNumber(form.entity_type, identificationType, identificationNo)) {
+    errors.identification_no = "Số giấy tờ không đúng định dạng.";
+  }
+
+  if (runeLength(normalizeWhitespace(form.address)) > 500) {
+    errors.address = "Địa chỉ tối đa 500 ký tự.";
+  }
+  if (runeLength(normalizeWhitespace(form.reason)) > 1000) {
+    errors.reason = "Lý do tối đa 1000 ký tự.";
+  }
+
+  const aliases = normalizeAliases(form.aliases);
+  if (aliases.length > 20) {
+    errors.aliases = "Tối đa 20 bí danh.";
+  } else if (aliases.some((alias) => runeLength(alias) > 255)) {
+    errors.aliases = "Mỗi dòng 1 bí danh, tối đa 255 ký tự.";
+  } else if (aliases.some((alias) => alias.toLowerCase() === name.toLowerCase())) {
+    errors.aliases = "Bí danh không được trùng tên đối tượng.";
+  }
+
+  return errors;
+}
+
+function isUnknownCountry(country: CatalogItem | undefined) {
+  if (!country) return false;
+  return ["unknown", "không xác định"].includes(country.name.trim().toLowerCase())
+    || ["xx", "zz", "unk"].includes((country.code ?? "").toLowerCase());
 }
 
 function isEntity(value: unknown): value is DesignatedEntity {
@@ -193,11 +394,16 @@ export default function DesignatedEntitiesPage() {
   const [selectedItem, setSelectedItem] = useState<DesignatedEntity | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState("");
+  const [detailNotFound, setDetailNotFound] = useState(false);
 
   const [form, setForm] = useState<EntityForm>(emptyForm);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<EntityFieldErrors>({});
+  const [softDuplicates, setSoftDuplicates] = useState<{ id: number; name: string }[]>([]);
+  const formRef = useRef<HTMLFormElement>(null);
+  const savingRef = useRef(false);
+  const softDuplicateConfirmedRef = useRef(false);
   const [deleteTarget, setDeleteTarget] = useState<DesignatedEntity | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
@@ -214,6 +420,7 @@ export default function DesignatedEntitiesPage() {
   const routeItem =
     isValidRouteId && selectedItem?.id === parsedRouteId ? selectedItem : null;
   const formOpen = isCreateRoute || (isEditRoute && routeItem !== null);
+  const selectedCountry = countries.find((country) => country.id === Number(form.country_id));
 
   useEffect(() => {
     if (routeId !== undefined) return;
@@ -269,8 +476,8 @@ export default function DesignatedEntitiesPage() {
       setCatalogError("");
       try {
         const [countryRes, documentRes] = await Promise.all([
-          apiFetch("/api/countries?status=active&reference=true", { signal: controller.signal }),
-          apiFetch("/api/legal-documents?page=1&page_size=100", { signal: controller.signal }),
+          apiFetch("/api/countries?status=all&reference=true", { signal: controller.signal }),
+          apiFetch("/api/legal-documents?status=effective&reference=true", { signal: controller.signal }),
         ]);
         if (!countryRes.ok || !documentRes.ok) {
           throw new Error(await apiErrorMessage(countryRes.ok ? documentRes : countryRes, "Không thể tải dữ liệu danh mục"));
@@ -280,14 +487,18 @@ export default function DesignatedEntitiesPage() {
         if (!Array.isArray(countriesData) || !countriesData.every(isCatalogItem)) {
           throw new Error("Dữ liệu quốc gia không hợp lệ");
         }
-        if (typeof documentsData !== "object" || documentsData === null
-          || !("data" in documentsData) || !Array.isArray(documentsData.data)
-          || !documentsData.data.every(isCatalogItem)) {
+        const documentItems = Array.isArray(documentsData)
+          ? documentsData
+          : typeof documentsData === "object" && documentsData !== null
+            && "data" in documentsData && Array.isArray(documentsData.data)
+            ? documentsData.data
+            : null;
+        if (!documentItems || !documentItems.every(isCatalogItem)) {
           throw new Error("Dữ liệu văn bản pháp lý không hợp lệ");
         }
         if (!controller.signal.aborted) {
-          setCountries(countriesData.filter((item) => item.is_active !== false));
-          setLegalDocuments(documentsData.data);
+          setCountries(countriesData);
+          setLegalDocuments(documentItems.filter(isActiveLegalDocument));
         }
       } catch (err) {
         if (!controller.signal.aborted) setCatalogError(err instanceof Error ? err.message : "Có lỗi xảy ra");
@@ -301,12 +512,18 @@ export default function DesignatedEntitiesPage() {
 
   useEffect(() => {
     if (!routeId || !isValidRouteId) return;
+
     const controller = new AbortController();
     async function loadDetail() {
       setDetailLoading(true);
       setDetailError("");
+      setDetailNotFound(false);
       try {
         const response = await apiFetch(`/api/designated-entities/${parsedRouteId}`, { signal: controller.signal });
+        if (response.status === 404) {
+          if (!controller.signal.aborted) setDetailNotFound(true);
+          return;
+        }
         if (!response.ok) {
           throw new Error(await apiErrorMessage(response, "Không thể tải thông tin đối tượng"));
         }
@@ -327,6 +544,9 @@ export default function DesignatedEntitiesPage() {
     if (isCreateRoute) {
       setForm({ ...emptyForm });
       setFormError("");
+      setFieldErrors({});
+      setSoftDuplicates([]);
+      softDuplicateConfirmedRef.current = false;
       setNotice("");
     } else if (isEditRoute && routeItem) {
       setForm({
@@ -350,6 +570,9 @@ export default function DesignatedEntitiesPage() {
         aliases: routeItem.aliases?.join("\n") ?? "",
       });
       setFormError("");
+      setFieldErrors({});
+      setSoftDuplicates([]);
+      softDuplicateConfirmedRef.current = false;
       setNotice("");
     }
   }, [isCreateRoute, isEditRoute, location.pathname, routeItem]);
@@ -366,109 +589,126 @@ export default function DesignatedEntitiesPage() {
     navigate(`/designated-entities/${item.id}/edit`);
   }
 
+  function updateFormField<K extends keyof EntityForm>(field: K, value: EntityForm[K]) {
+    const nextForm = { ...form, [field]: value };
+    const validation = validateEntityForm(nextForm, countries, legalDocuments);
+    setForm(nextForm);
+    setFieldErrors((current) => {
+      const nextErrors = { ...current, [field]: validation[field as keyof EntityFieldErrors] };
+      for (const key of Object.keys(current) as (keyof EntityFieldErrors)[]) {
+        if (current[key]) nextErrors[key] = validation[key];
+      }
+      return nextErrors;
+    });
+    setSoftDuplicates([]);
+    softDuplicateConfirmedRef.current = false;
+  }
+
+  function changeEntityType(entityType: EntityType) {
+    const identificationType = identificationTypeOptions[entityType]
+      .some((option) => option.value === form.identification_type)
+      ? form.identification_type
+      : "";
+    setForm({
+      ...form,
+      entity_type: entityType,
+      date_of_birth: "",
+      place_of_birth: "",
+      identification_type: identificationType,
+    });
+    setFieldErrors((current) => ({
+      ...current,
+      entity_type: undefined,
+      date_of_birth: undefined,
+      place_of_birth: undefined,
+      identification_type: undefined,
+      identification_no: undefined,
+    }));
+    setSoftDuplicates([]);
+    softDuplicateConfirmedRef.current = false;
+  }
+
+  function validateField<K extends keyof EntityForm>(field: K, value?: EntityForm[K]) {
+    const formToValidate = value === undefined ? form : { ...form, [field]: value };
+    const validation = validateEntityForm(formToValidate, countries, legalDocuments);
+    setFieldErrors((current) => ({ ...current, [field]: validation[field] }));
+  }
+
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving) return;
+    if (savingRef.current) return;
 
     setFormError("");
-    setFieldErrors({});
     setNotice("");
 
-    const name = form.name.trim();
-    const nextErrors: EntityFieldErrors = {};
-
-    if (name.length < 2 || name.length > 255) {
-      nextErrors.name = "Tên đối tượng phải có từ 2 đến 255 ký tự.";
-    }
-    if (!form.country_id) {
-      nextErrors.country_id = form.entity_type === "individual"
-        ? "Vui lòng chọn quốc gia/quốc tịch."
-        : "Vui lòng chọn quốc gia đăng ký.";
-    }
-    if (!form.identification_no.trim()) {
-      nextErrors.identification_no = form.entity_type === "individual"
-        ? "Vui lòng nhập số CCCD/hộ chiếu."
-        : "Vui lòng nhập số đăng ký kinh doanh.";
-    }
-    if (form.entity_type === "individual" && !form.date_of_birth) {
-      nextErrors.date_of_birth = "Vui lòng nhập ngày sinh.";
-    }
-    if (form.entity_type === "individual" && !form.place_of_birth.trim()) {
-      nextErrors.place_of_birth = "Vui lòng nhập nơi sinh.";
-    }
-    if (form.status === "delisted" && !form.delisted_date) {
-      nextErrors.delisted_date = "Trạng thái đã gỡ chỉ định bắt buộc phải nhập ngày gỡ chỉ định.";
-    }
-    if (form.status === "active" && form.delisted_date) {
-      nextErrors.delisted_date = "Đối tượng đang có hiệu lực không được nhập ngày gỡ chỉ định.";
-    }
-    if (form.designated_date && form.delisted_date
-      && form.delisted_date < form.designated_date) {
-      nextErrors.delisted_date = "Ngày gỡ chỉ định không được trước ngày chỉ định.";
-    }
-    if (form.date_of_birth
-      && form.date_of_birth > new Date().toISOString().slice(0, 10)) {
-      nextErrors.date_of_birth = "Ngày sinh không được là ngày trong tương lai.";
-    }
-    if (form.place_of_birth.trim().length > 255) {
-      nextErrors.place_of_birth = "Nơi sinh không được vượt quá 255 ký tự.";
-    }
-    if (form.identification_type.trim().length > 50) {
-      nextErrors.identification_type = "Loại giấy tờ không được vượt quá 50 ký tự.";
-    }
-    if (form.identification_no.trim().length > 100) {
-      nextErrors.identification_no = "Số giấy tờ không được vượt quá 100 ký tự.";
-    }
-    if (form.address.trim().length > 2000) {
-      nextErrors.address = "Địa chỉ không được vượt quá 2000 ký tự.";
-    }
-    if (form.reason.trim().length > 5000) {
-      nextErrors.reason = "Lý do chỉ định không được vượt quá 5000 ký tự.";
-    }
-    if (form.aliases.split(/\n/).some((alias) => alias.trim().length > 255)) {
-      nextErrors.aliases = "Mỗi bí danh không được vượt quá 255 ký tự.";
-    }
-
+    const nextErrors = validateEntityForm(form, countries, legalDocuments);
+    setFieldErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
-      setFieldErrors(nextErrors);
       setFormError("Vui lòng kiểm tra và sửa các trường được đánh dấu màu đỏ.");
+      window.requestAnimationFrame(() => {
+        formRef.current
+          ?.querySelector<HTMLElement>('[aria-invalid="true"]:not(:disabled)')
+          ?.focus();
+      });
       return;
     }
-
-    const aliases = Array.from(new Set(
-      form.aliases
-        .split(/\n/)
-        .map((alias) => alias.trim())
-        .filter(Boolean),
-    ));
 
     const payload = {
       entity_type: form.entity_type,
       activity_type: form.activity_type,
-      name,
-      country_id: form.country_id ? Number(form.country_id) : null,
+      name: normalizeWhitespace(form.name),
+      country_id: Number(form.country_id),
       legal_document_id: form.legal_document_id ? Number(form.legal_document_id) : null,
-      date_of_birth: form.entity_type === "individual" && form.date_of_birth
-        ? form.date_of_birth
-        : null,
-      place_of_birth: form.entity_type === "individual" && form.place_of_birth.trim()
-        ? form.place_of_birth.trim()
-        : null,
-      identification_type: form.identification_type.trim() || null,
-      identification_no: form.identification_no.trim() || null,
+      ...(form.entity_type === "individual" ? {
+        date_of_birth: form.date_of_birth,
+        place_of_birth: normalizeWhitespace(form.place_of_birth),
+      } : {}),
+      identification_type: form.identification_type.trim(),
+      identification_no: normalizeIdentificationNumber(form.identification_no),
       address: form.address.trim() || null,
       reason: form.reason.trim() || null,
-      designated_date: form.designated_date || null,
-      delisted_date: form.status === "delisted" && form.delisted_date
-        ? form.delisted_date
-        : null,
+      designated_date: form.designated_date,
+      delisted_date: form.status === "delisted" ? form.delisted_date : null,
       status: form.status,
-      aliases,
+      aliases: normalizeAliases(form.aliases),
     };
 
     const editing = isEditRoute && routeItem !== null;
+    const skipSoftDuplicateCheck = softDuplicateConfirmedRef.current;
+    softDuplicateConfirmedRef.current = false;
+    savingRef.current = true;
     setSaving(true);
+    setSoftDuplicates([]);
     try {
+      if (!skipSoftDuplicateCheck) {
+        const duplicateResponse = await apiFetch("/api/designated-entities/soft-duplicates", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            entity_type: payload.entity_type,
+            name: payload.name,
+            country_id: payload.country_id,
+            date_of_birth: form.entity_type === "individual" ? form.date_of_birth : null,
+            exclude_id: editing ? routeItem.id : 0,
+          }),
+        });
+        if (!duplicateResponse.ok) {
+          throw new Error(await apiErrorMessage(duplicateResponse, "Không thể kiểm tra đối tượng tương tự"));
+        }
+        const duplicateData: unknown = await duplicateResponse.json();
+        if (!Array.isArray(duplicateData)
+          || !duplicateData.every((item) =>
+            typeof item === "object" && item !== null
+            && "id" in item && typeof item.id === "number"
+            && "name" in item && typeof item.name === "string")) {
+          throw new Error("Dữ liệu kiểm tra đối tượng tương tự không hợp lệ");
+        }
+        if (duplicateData.length > 0) {
+          setSoftDuplicates(duplicateData);
+          return;
+        }
+      }
+
       const response = await apiFetch(
         editing
           ? `/api/designated-entities/${routeItem.id}`
@@ -492,20 +732,33 @@ export default function DesignatedEntitiesPage() {
       setFormError(message);
 
       const serverErrors: EntityFieldErrors = {};
-      if (/tên đối tượng|name/i.test(message)) serverErrors.name = message;
+      if (/tên|name/i.test(message)) serverErrors.name = message;
+      if (/loại đối tượng/i.test(message)) serverErrors.entity_type = message;
       if (/loại hoạt động|activity_type/i.test(message)) serverErrors.activity_type = message;
       if (/quốc gia|country/i.test(message)) serverErrors.country_id = message;
+      if (/văn bản pháp lý/i.test(message)) serverErrors.legal_document_id = message;
+      if (/trạng thái/i.test(message)) serverErrors.status = message;
       if (/ngày sinh/i.test(message)) serverErrors.date_of_birth = message;
       if (/nơi sinh/i.test(message)) serverErrors.place_of_birth = message;
       if (/loại giấy tờ/i.test(message)) serverErrors.identification_type = message;
-      if (/số giấy tờ/i.test(message)) serverErrors.identification_no = message;
+      if (/số giấy tờ|số cccd|số đăng ký kinh doanh/i.test(message)) {
+        serverErrors.identification_no = message;
+      }
       if (/địa chỉ/i.test(message)) serverErrors.address = message;
       if (/lý do/i.test(message)) serverErrors.reason = message;
       if (/ngày chỉ định/i.test(message)) serverErrors.designated_date = message;
       if (/ngày gỡ chỉ định/i.test(message)) serverErrors.delisted_date = message;
       if (/bí danh/i.test(message)) serverErrors.aliases = message;
       setFieldErrors((current) => ({ ...current, ...serverErrors }));
+      if (Object.keys(serverErrors).length > 0) {
+        window.requestAnimationFrame(() => {
+          formRef.current
+            ?.querySelector<HTMLElement>('[aria-invalid="true"]:not(:disabled)')
+            ?.focus();
+        });
+      }
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }
@@ -535,27 +788,36 @@ export default function DesignatedEntitiesPage() {
     <section className="content-card designated-entities-page">
       <div className="types-header">
         <div>
-          <h2>Danh sách cá nhân, tổ chức bị chỉ định</h2>
-          <p>Quản lý đối tượng liên quan đến phổ biến và tài trợ phổ biến VKHDHL.</p>
+          <h2>{isDetailRoute ? "Chi tiết đối tượng bị chỉ định" : "Danh sách cá nhân, tổ chức bị chỉ định"}</h2>
+          {!isDetailRoute && <p>Quản lý đối tượng liên quan đến phổ biến và tài trợ phổ biến VKHDHL.</p>}
         </div>
         <div className="types-actions">
-          <button
-            type="button"
-            className="refresh-btn secondary-btn"
-            disabled={loading}
-            onClick={() => setRefreshKey((key) => key + 1)}
-          >
-            Làm mới
-          </button>
-          <button type="button" className="refresh-btn" onClick={openCreate}>
-            + Thêm đối tượng
-          </button>
+          {isDetailRoute ? (
+            <button type="button" className="refresh-btn secondary-btn"
+              onClick={() => navigate("/designated-entities", { replace: true })}>
+              Quay lại danh sách
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="refresh-btn secondary-btn"
+                disabled={loading}
+                onClick={() => setRefreshKey((key) => key + 1)}
+              >
+                Làm mới
+              </button>
+              <button type="button" className="refresh-btn" onClick={openCreate}>
+                + Thêm đối tượng
+              </button>
+            </>
+          )}
         </div>
       </div>
 
-      {notice && <p className="success-message" role="status">{notice}</p>}
+      {!isDetailRoute && notice && <p className="success-message" role="status">{notice}</p>}
 
-      <div className="list-filters designated-filters">
+      {!isDetailRoute && <div className="list-filters designated-filters">
         <label className="filter-field" htmlFor="entity-search">
           <span>Tìm kiếm</span>
           <input
@@ -650,13 +912,13 @@ export default function DesignatedEntitiesPage() {
         >
           Xóa bộ lọc
         </button>
-      </div>
+      </div>}
 
-      {catalogError && <p className="error-message" role="alert">{catalogError}</p>}
-      {loading && <p>Đang tải dữ liệu...</p>}
-      {error && <p className="error-message" role="alert">{error}</p>}
+      {!isDetailRoute && catalogError && <p className="error-message" role="alert">{catalogError}</p>}
+      {!isDetailRoute && loading && <p>Đang tải dữ liệu...</p>}
+      {!isDetailRoute && error && <p className="error-message" role="alert">{error}</p>}
 
-      {!loading && !error && (
+      {!isDetailRoute && !loading && !error && (
         <>
           <p className="record-count">
             Số đối tượng tìm thấy: <strong>{totalRecords}</strong>
@@ -711,6 +973,9 @@ export default function DesignatedEntitiesPage() {
                     </td>
                     <td data-label="Thao tác">
                       <div className="file-actions">
+                        <button type="button" className="table-action" onClick={() => openDetail(item)}>
+                          Xem
+                        </button>
                         <button type="button" className="table-action" onClick={() => openEdit(item)}>
                           Sửa
                         </button>
@@ -756,32 +1021,42 @@ export default function DesignatedEntitiesPage() {
         <div className="entity-detail-panel">
           <div className="entity-detail-header">
             <h3>Thông tin chi tiết</h3>
-            <button type="button" className="refresh-btn secondary-btn"
-              onClick={() => navigate("/designated-entities", { replace: true })}>
-              Đóng
-            </button>
           </div>
-          {detailLoading && <p>Đang tải thông tin...</p>}
-          {detailError && <p className="error-message" role="alert">{detailError}</p>}
+          {isValidRouteId && detailLoading && <p>Đang tải thông tin...</p>}
+          {(detailNotFound || !isValidRouteId)
+            && <p className="error-message" role="alert">Không tìm thấy đối tượng bị chỉ định.</p>}
+          {isValidRouteId && detailError && <p className="error-message" role="alert">{detailError}</p>}
           {routeItem && (
             <>
               <div className="entity-detail-grid">
+                <div><span>Mã đối tượng</span><strong>{routeItem.id}</strong></div>
                 <div><span>Tên đối tượng</span><strong>{routeItem.name}</strong></div>
                 <div><span>Loại đối tượng</span><strong>{entityTypeLabels[routeItem.entity_type]}</strong></div>
                 <div><span>Loại hoạt động</span><strong>{activityLabels[routeItem.activity_type]}</strong></div>
                 <div><span>Trạng thái</span><strong>{statusLabels[routeItem.status]}</strong></div>
-                <div><span>Quốc gia</span><strong>{routeItem.country_name || "—"}</strong></div>
+                <div><span>Quốc gia</span><strong>
+                  {routeItem.country_name || (routeItem.country_id ? `Mã quốc gia ${routeItem.country_id}` : "—")}
+                </strong></div>
                 <div><span>Loại giấy tờ</span><strong>
                   {identificationTypeLabel(routeItem.entity_type, routeItem.identification_type)}
                 </strong></div>
                 <div><span>Số giấy tờ</span><strong>{routeItem.identification_no || "—"}</strong></div>
-                <div><span>Ngày sinh</span><strong>{dateOnly(routeItem.date_of_birth)}</strong></div>
-                <div><span>Nơi sinh</span><strong>{routeItem.place_of_birth || "—"}</strong></div>
+                {routeItem.entity_type === "individual" && (
+                  <>
+                    <div><span>Ngày sinh</span><strong>{dateOnly(routeItem.date_of_birth)}</strong></div>
+                    <div><span>Nơi sinh</span><strong>{routeItem.place_of_birth || "—"}</strong></div>
+                  </>
+                )}
                 <div><span>Ngày chỉ định</span><strong>{dateOnly(routeItem.designated_date)}</strong></div>
                 <div><span>Ngày gỡ chỉ định</span><strong>{dateOnly(routeItem.delisted_date)}</strong></div>
-                <div className="detail-grid-wide"><span>Căn cứ chỉ định</span><strong>{routeItem.legal_document_title || "—"}</strong></div>
+                <div className="detail-grid-wide"><span>Căn cứ chỉ định</span><strong>
+                  {routeItem.legal_document_title
+                    || (routeItem.legal_document_id ? `Mã văn bản ${routeItem.legal_document_id}` : "—")}
+                </strong></div>
                 <div className="detail-grid-wide"><span>Địa chỉ</span><strong>{routeItem.address || "—"}</strong></div>
                 <div className="detail-grid-wide"><span>Lý do chỉ định</span><strong>{routeItem.reason || "—"}</strong></div>
+                <div><span>Ngày tạo</span><strong>{dateTime(routeItem.created_at)}</strong></div>
+                <div><span>Cập nhật lần cuối</span><strong>{dateTime(routeItem.updated_at)}</strong></div>
               </div>
               {routeItem.aliases?.length > 0 && (
                 <div className="alias-list">
@@ -820,6 +1095,7 @@ export default function DesignatedEntitiesPage() {
       {formOpen && (
         <div className="modal-overlay designated-modal">
           <form
+            ref={formRef}
             className="entry-form designated-form"
             role="dialog"
             aria-modal="true"
@@ -837,22 +1113,24 @@ export default function DesignatedEntitiesPage() {
               <label>
                 Loại đối tượng *
                 <select value={form.entity_type} disabled={saving}
-                  onChange={(event) => {
-                    const entityType = event.target.value as EntityType;
-                    const identificationType = identificationTypeOptions[entityType]
-                      .some((option) => option.value === form.identification_type)
-                      ? form.identification_type
-                      : "";
-                    setForm({ ...form, entity_type: entityType, identification_type: identificationType });
-                  }}>
+                  className={fieldErrors.entity_type ? "field-invalid" : undefined}
+                  aria-invalid={Boolean(fieldErrors.entity_type)}
+                  aria-required="true"
+                  onBlur={() => validateField("entity_type")}
+                  onChange={(event) => changeEntityType(event.target.value as EntityType)}>
                   <option value="individual">Cá nhân</option>
                   <option value="organization">Tổ chức</option>
                 </select>
+                <FieldError message={fieldErrors.entity_type} />
               </label>
               <label>
                 Loại hoạt động *
                 <select value={form.activity_type} disabled={saving}
-                  onChange={(event) => setForm({ ...form, activity_type: event.target.value as ActivityType })}>
+                  className={fieldErrors.activity_type ? "field-invalid" : undefined}
+                  aria-invalid={Boolean(fieldErrors.activity_type)}
+                  aria-required="true"
+                  onBlur={() => validateField("activity_type")}
+                  onChange={(event) => updateFormField("activity_type", event.target.value as ActivityType)}>
                   <option value="proliferation">Liên quan phổ biến</option>
                   <option value="financing">Tài trợ phổ biến</option>
                   <option value="both">Cả hai</option>
@@ -864,34 +1142,54 @@ export default function DesignatedEntitiesPage() {
                 <input value={form.name} maxLength={255} disabled={saving}
                   className={fieldErrors.name ? "field-invalid" : undefined}
                   aria-invalid={Boolean(fieldErrors.name)}
+                  aria-required="true"
                   placeholder={form.entity_type === "individual" ? "Nhập họ tên..." : "Nhập tên tổ chức..."}
-                  onChange={(event) => setForm({ ...form, name: event.target.value })} />
+                  onBlur={() => validateField("name")}
+                  onChange={(event) => updateFormField("name", event.target.value)} />
                 <FieldError message={fieldErrors.name} />
               </label>
               <label>
-                {form.entity_type === "individual" ? "Quốc gia / quốc tịch *" : "Quốc gia đăng ký *"}
+                Quốc gia *
                 <select value={form.country_id} disabled={saving || catalogLoading}
                   className={fieldErrors.country_id ? "field-invalid" : undefined}
                   aria-invalid={Boolean(fieldErrors.country_id)}
-                  onChange={(event) => setForm({ ...form, country_id: event.target.value })}>
-                  <option value="">Không xác định</option>
+                  aria-required="true"
+                  onBlur={() => validateField("country_id")}
+                  onChange={(event) => updateFormField("country_id", event.target.value)}>
+                  <option value="">Chọn quốc gia</option>
                   {countries.map((country) => (
                     <option key={country.id} value={country.id}>{country.name}</option>
                   ))}
                 </select>
                 <FieldError message={fieldErrors.country_id} />
+                {isUnknownCountry(selectedCountry)
+                  && <span className="form-warning" role="status">Quốc gia chưa xác định; bạn vẫn có thể lưu đối tượng.</span>}
               </label>
               <label>
                 Căn cứ / văn bản pháp lý
                 <select value={form.legal_document_id} disabled={saving || catalogLoading}
-                  onChange={(event) => setForm({ ...form, legal_document_id: event.target.value })}>
+                  className={fieldErrors.legal_document_id ? "field-invalid" : undefined}
+                  aria-invalid={Boolean(fieldErrors.legal_document_id)}
+                  onBlur={(event) => validateField("legal_document_id", event.currentTarget.value)}
+                  onChange={(event) => updateFormField("legal_document_id", event.target.value)}>
                   <option value="">Chưa chọn</option>
+                  {form.legal_document_id
+                    && !legalDocuments.some((document) => document.id === Number(form.legal_document_id))
+                    && (
+                      <option value={form.legal_document_id}>
+                        {routeItem?.legal_document_id === Number(form.legal_document_id)
+                          && routeItem.legal_document_title
+                          ? routeItem.legal_document_title
+                          : `Mã văn bản ${form.legal_document_id}`} (không có trong danh sách hiện hành)
+                      </option>
+                    )}
                   {legalDocuments.map((document) => (
                     <option key={document.id} value={document.id}>
                       {document.title || document.name}
                     </option>
                   ))}
                 </select>
+                <FieldError message={fieldErrors.legal_document_id} />
               </label>
 
               {form.entity_type === "individual" && (
@@ -900,26 +1198,32 @@ export default function DesignatedEntitiesPage() {
                     <input type="date" value={form.date_of_birth} disabled={saving}
                       className={fieldErrors.date_of_birth ? "field-invalid" : undefined}
                       aria-invalid={Boolean(fieldErrors.date_of_birth)}
-                      max={new Date().toISOString().slice(0, 10)}
-                      onChange={(event) => setForm({ ...form, date_of_birth: event.target.value })} />
+                      aria-required="true"
+                      max={localDateValue()}
+                      onBlur={() => validateField("date_of_birth")}
+                      onChange={(event) => updateFormField("date_of_birth", event.target.value)} />
                     <FieldError message={fieldErrors.date_of_birth} />
                   </label>
                   <label>Nơi sinh *
                     <input value={form.place_of_birth} maxLength={255} disabled={saving}
                       className={fieldErrors.place_of_birth ? "field-invalid" : undefined}
                       aria-invalid={Boolean(fieldErrors.place_of_birth)}
-                      onChange={(event) => setForm({ ...form, place_of_birth: event.target.value })} />
+                      aria-required="true"
+                      onBlur={() => validateField("place_of_birth")}
+                      onChange={(event) => updateFormField("place_of_birth", event.target.value)} />
                     <FieldError message={fieldErrors.place_of_birth} />
                   </label>
                 </>
               )}
 
               <label>
-                Loại giấy tờ
+                Loại giấy tờ *
                 <select value={form.identification_type} disabled={saving}
                   className={fieldErrors.identification_type ? "field-invalid" : undefined}
                   aria-invalid={Boolean(fieldErrors.identification_type)}
-                  onChange={(event) => setForm({ ...form, identification_type: event.target.value })}>
+                  aria-required="true"
+                  onBlur={() => validateField("identification_type")}
+                  onChange={(event) => updateFormField("identification_type", event.target.value)}>
                   <option value="">Chọn loại giấy tờ</option>
                   {identificationTypeOptions[form.entity_type].map((option) => (
                     <option key={option.value} value={option.value}>{option.label}</option>
@@ -934,25 +1238,41 @@ export default function DesignatedEntitiesPage() {
                 <input value={form.identification_no} maxLength={100} disabled={saving}
                   className={fieldErrors.identification_no ? "field-invalid" : undefined}
                   aria-invalid={Boolean(fieldErrors.identification_no)}
-                  onChange={(event) => setForm({ ...form, identification_no: event.target.value })} />
+                  aria-required="true"
+                  onBlur={() => validateField("identification_no")}
+                  onChange={(event) => updateFormField("identification_no", event.target.value)} />
                 <FieldError message={fieldErrors.identification_no} />
               </label>
               <label>
-                Ngày chỉ định
+                Ngày chỉ định *
                 <input type="date" value={form.designated_date} disabled={saving}
                   className={fieldErrors.designated_date ? "field-invalid" : undefined}
                   aria-invalid={Boolean(fieldErrors.designated_date)}
-                  onChange={(event) => setForm({ ...form, designated_date: event.target.value })} />
+                  aria-required="true"
+                  max={localDateValue()}
+                  onBlur={() => validateField("designated_date")}
+                  onChange={(event) => updateFormField("designated_date", event.target.value)} />
                 <FieldError message={fieldErrors.designated_date} />
               </label>
               <label>
                 Trạng thái *
                 <select value={form.status} disabled={saving}
-                  onChange={(event) => setForm({ ...form, status: event.target.value as EntityStatus,
-                    delisted_date: event.target.value === "active" ? "" : form.delisted_date })}>
+                  className={fieldErrors.status ? "field-invalid" : undefined}
+                  aria-invalid={Boolean(fieldErrors.status)}
+                  aria-required="true"
+                  onBlur={() => validateField("status")}
+                  onChange={(event) => {
+                    const status = event.target.value as EntityStatus;
+                    updateFormField("status", status);
+                    if (status === "active") {
+                      setForm((current) => ({ ...current, delisted_date: "" }));
+                      setFieldErrors((current) => ({ ...current, delisted_date: undefined }));
+                    }
+                  }}>
                   <option value="active">Đang có hiệu lực</option>
                   <option value="delisted">Đã gỡ chỉ định</option>
                 </select>
+                <FieldError message={fieldErrors.status} />
               </label>
               {form.status === "delisted" && (
                 <label>
@@ -960,7 +1280,10 @@ export default function DesignatedEntitiesPage() {
                   <input type="date" value={form.delisted_date} disabled={saving}
                     className={fieldErrors.delisted_date ? "field-invalid" : undefined}
                     aria-invalid={Boolean(fieldErrors.delisted_date)}
-                    onChange={(event) => setForm({ ...form, delisted_date: event.target.value })} />
+                    aria-required="true"
+                    min={form.designated_date || undefined}
+                    onBlur={() => validateField("delisted_date")}
+                    onChange={(event) => updateFormField("delisted_date", event.target.value)} />
                   <FieldError message={fieldErrors.delisted_date} />
                 </label>
               )}
@@ -972,32 +1295,58 @@ export default function DesignatedEntitiesPage() {
               )}
               <label className="entity-grid-wide">
                 Địa chỉ
-                <textarea rows={3} value={form.address} maxLength={2000} disabled={saving}
+                <textarea rows={3} value={form.address} maxLength={500} disabled={saving}
                   className={fieldErrors.address ? "field-invalid" : undefined}
                   aria-invalid={Boolean(fieldErrors.address)}
-                  onChange={(event) => setForm({ ...form, address: event.target.value })} />
+                  onBlur={() => validateField("address")}
+                  onChange={(event) => updateFormField("address", event.target.value)} />
                 <FieldError message={fieldErrors.address} />
               </label>
               <label className="entity-grid-wide">
                 Lý do chỉ định
-                <textarea rows={3} value={form.reason} maxLength={5000} disabled={saving}
+                <textarea rows={3} value={form.reason} maxLength={1000} disabled={saving}
                   className={fieldErrors.reason ? "field-invalid" : undefined}
                   aria-invalid={Boolean(fieldErrors.reason)}
-                  onChange={(event) => setForm({ ...form, reason: event.target.value })} />
+                  onBlur={() => validateField("reason")}
+                  onChange={(event) => updateFormField("reason", event.target.value)} />
                 <FieldError message={fieldErrors.reason} />
               </label>
               <label className="entity-grid-wide">
                 Bí danh / tên gọi khác
-                <textarea rows={3} value={form.aliases} maxLength={5000} disabled={saving}
+                <textarea rows={3} value={form.aliases} maxLength={6000} disabled={saving}
                   className={fieldErrors.aliases ? "field-invalid" : undefined}
                   aria-invalid={Boolean(fieldErrors.aliases)}
                   placeholder={"Mỗi bí danh nằm trên một dòng"}
-                  onChange={(event) => setForm({ ...form, aliases: event.target.value })} />
+                  onBlur={() => validateField("aliases")}
+                  onChange={(event) => updateFormField("aliases", event.target.value)} />
                 <FieldError message={fieldErrors.aliases} />
               </label>
             </div>
 
             {formError && <p className="error-message" role="alert">{formError}</p>}
+            {softDuplicates.length > 0 && (
+              <div className="form-warning" role="status">
+                <p>Có đối tượng trùng tên và thông tin nhận dạng cơ bản. Vui lòng kiểm tra trước khi tiếp tục:</p>
+                <ul>
+                  {softDuplicates.map((duplicate) => (
+                    <li key={duplicate.id}>{duplicate.name} (#{duplicate.id})</li>
+                  ))}
+                </ul>
+                <div className="form-actions">
+                  <button type="button" className="refresh-btn secondary-btn"
+                    onClick={() => setSoftDuplicates([])}>
+                    Quay lại chỉnh sửa
+                  </button>
+                  <button type="button" className="refresh-btn" disabled={saving}
+                    onClick={() => {
+                      softDuplicateConfirmedRef.current = true;
+                      formRef.current?.requestSubmit();
+                    }}>
+                    Tiếp tục lưu
+                  </button>
+                </div>
+              </div>
+            )}
             <div className="form-actions">
               <button type="button" className="refresh-btn secondary-btn" disabled={saving}
                 onClick={() => navigate("/designated-entities", { replace: true })}>

@@ -270,6 +270,21 @@ func (q *Queries) GetDesignatedEntityByID(ctx context.Context, id int64) (GetDes
 	return i, err
 }
 
+const getDesignatedEntityCountryForShare = `-- name: GetDesignatedEntityCountryForShare :one
+SELECT id
+FROM country
+WHERE id = $1::bigint
+  AND deleted_at IS NULL
+FOR SHARE
+`
+
+func (q *Queries) GetDesignatedEntityCountryForShare(ctx context.Context, id int64) (int64, error) {
+	row := q.db.QueryRow(ctx, getDesignatedEntityCountryForShare, id)
+	var id_2 int64
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const getDesignatedEntityForUpdate = `-- name: GetDesignatedEntityForUpdate :one
 SELECT id
 FROM designated_entity
@@ -283,6 +298,120 @@ func (q *Queries) GetDesignatedEntityForUpdate(ctx context.Context, id int64) (i
 	var id_2 int64
 	err := row.Scan(&id_2)
 	return id_2, err
+}
+
+const getDesignatedEntityLegalDocumentForShare = `-- name: GetDesignatedEntityLegalDocumentForShare :one
+SELECT id, status, effective_date, expiry_date
+FROM legal_document
+WHERE id = $1::bigint
+  AND deleted_at IS NULL
+FOR SHARE
+`
+
+type GetDesignatedEntityLegalDocumentForShareRow struct {
+	ID            int64       `json:"id"`
+	Status        string      `json:"status"`
+	EffectiveDate pgtype.Date `json:"effective_date"`
+	ExpiryDate    pgtype.Date `json:"expiry_date"`
+}
+
+func (q *Queries) GetDesignatedEntityLegalDocumentForShare(ctx context.Context, id int64) (GetDesignatedEntityLegalDocumentForShareRow, error) {
+	row := q.db.QueryRow(ctx, getDesignatedEntityLegalDocumentForShare, id)
+	var i GetDesignatedEntityLegalDocumentForShareRow
+	err := row.Scan(
+		&i.ID,
+		&i.Status,
+		&i.EffectiveDate,
+		&i.ExpiryDate,
+	)
+	return i, err
+}
+
+const getDesignatedEntitySoftDuplicates = `-- name: GetDesignatedEntitySoftDuplicates :many
+SELECT id, name
+FROM designated_entity
+WHERE deleted_at IS NULL
+  AND id <> $1::bigint
+  AND LOWER(REGEXP_REPLACE(TRIM(name), '[[:space:]]+', ' ', 'g'))
+      = LOWER($2::text)
+  AND (
+      (
+          $3::text = 'individual'
+          AND entity_type = 'individual'
+          AND date_of_birth = $4::date
+      )
+      OR (
+          $3::text = 'organization'
+          AND entity_type = 'organization'
+          AND country_id = $5::bigint
+      )
+  )
+ORDER BY id
+LIMIT 10
+`
+
+type GetDesignatedEntitySoftDuplicatesParams struct {
+	ExcludeID      int64       `json:"exclude_id"`
+	NormalizedName string      `json:"normalized_name"`
+	EntityType     string      `json:"entity_type"`
+	DateOfBirth    pgtype.Date `json:"date_of_birth"`
+	CountryID      pgtype.Int8 `json:"country_id"`
+}
+
+type GetDesignatedEntitySoftDuplicatesRow struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+func (q *Queries) GetDesignatedEntitySoftDuplicates(ctx context.Context, arg GetDesignatedEntitySoftDuplicatesParams) ([]GetDesignatedEntitySoftDuplicatesRow, error) {
+	rows, err := q.db.Query(ctx, getDesignatedEntitySoftDuplicates,
+		arg.ExcludeID,
+		arg.NormalizedName,
+		arg.EntityType,
+		arg.DateOfBirth,
+		arg.CountryID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GetDesignatedEntitySoftDuplicatesRow{}
+	for rows.Next() {
+		var i GetDesignatedEntitySoftDuplicatesRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const hasDuplicateDesignatedEntityIdentification = `-- name: HasDuplicateDesignatedEntityIdentification :one
+SELECT EXISTS (
+    SELECT 1
+    FROM designated_entity
+    WHERE deleted_at IS NULL
+      AND LOWER(identification_type) = LOWER($1::text)
+      AND UPPER(REGEXP_REPLACE(identification_no, '[[:space:]]+', '', 'g'))
+          = $2::text
+      AND id <> $3::bigint
+)
+`
+
+type HasDuplicateDesignatedEntityIdentificationParams struct {
+	IdentificationType         string `json:"identification_type"`
+	NormalizedIdentificationNo string `json:"normalized_identification_no"`
+	ExcludeID                  int64  `json:"exclude_id"`
+}
+
+func (q *Queries) HasDuplicateDesignatedEntityIdentification(ctx context.Context, arg HasDuplicateDesignatedEntityIdentificationParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasDuplicateDesignatedEntityIdentification, arg.IdentificationType, arg.NormalizedIdentificationNo, arg.ExcludeID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const listDesignatedEntities = `-- name: ListDesignatedEntities :many

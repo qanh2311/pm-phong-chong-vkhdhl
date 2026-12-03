@@ -81,6 +81,14 @@ type UpdateDesignatedEntityRequest struct {
 	Aliases            []string `json:"aliases"`
 }
 
+type CheckDesignatedEntitySoftDuplicatesRequest struct {
+	EntityType  string  `json:"entity_type"`
+	Name        string  `json:"name"`
+	CountryID   *int64  `json:"country_id"`
+	DateOfBirth *string `json:"date_of_birth"`
+	ExcludeID   int64   `json:"exclude_id"`
+}
+
 // ==========================================
 // RESPONSE
 // ==========================================
@@ -90,6 +98,11 @@ type DesignatedEntityAliasResponse struct {
 	ID                 int64  `json:"id"`
 	DesignatedEntityID int64  `json:"designated_entity_id"`
 	Alias              string `json:"alias"`
+}
+
+type DesignatedEntityDuplicateResponse struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
 }
 
 // Dữ liệu Backend trả về React.
