@@ -1,0 +1,100 @@
+
+package models
+
+import "time"
+
+// ==========================================
+// UC10 - DESIGNATED ENTITY
+// ==========================================
+
+// Loại đối tượng bị chỉ định.
+const (
+	DesignatedEntityTypeIndividual = "individual"
+	DesignatedEntityTypeOrganization = "organization"
+)
+
+// Loại hoạt động.
+const (
+	DesignatedEntityActivityTypeSanctioned = "sanctioned"
+	DesignatedEntityActivityTypeProhibited = "prohibited"
+)
+
+// Trạng thái đối tượng.
+const (
+	DesignatedEntityStatusActive   = "active"
+	DesignatedEntityStatusDelisted = "delisted"
+)
+
+// ==========================================
+// REQUEST
+// ==========================================
+
+// Dữ liệu React gửi lên khi tạo đối tượng.
+type CreateDesignatedEntityRequest struct {
+	EntityType       string   `json:"entity_type"`
+	ActivityType     string   `json:"activity_type"`
+	Name             string   `json:"name"`
+	CountryID        *int64   `json:"country_id"`
+	LegalDocumentID  *int64   `json:"legal_document_id"`
+	DateOfBirth      *string  `json:"date_of_birth"`
+	PlaceOfBirth     *string  `json:"place_of_birth"`
+	IdentificationNo *string  `json:"identification_no"`
+	Address          *string  `json:"address"`
+	Reason           *string  `json:"reason"`
+	DesignatedDate   *string  `json:"designated_date"`
+	DelistedDate     *string  `json:"delisted_date"`
+	Status           string   `json:"status"`
+	Aliases          []string `json:"aliases"`
+}
+
+// Dữ liệu React gửi lên khi cập nhật đối tượng.
+type UpdateDesignatedEntityRequest struct {
+	EntityType       string   `json:"entity_type"`
+	ActivityType     string   `json:"activity_type"`
+	Name             string   `json:"name"`
+	CountryID        *int64   `json:"country_id"`
+	LegalDocumentID  *int64   `json:"legal_document_id"`
+	DateOfBirth      *string  `json:"date_of_birth"`
+	PlaceOfBirth     *string  `json:"place_of_birth"`
+	IdentificationNo *string  `json:"identification_no"`
+	Address          *string  `json:"address"`
+	Reason           *string  `json:"reason"`
+	DesignatedDate   *string  `json:"designated_date"`
+	DelistedDate     *string  `json:"delisted_date"`
+	Status           string   `json:"status"`
+	Aliases          []string `json:"aliases"`
+}
+
+// ==========================================
+// RESPONSE
+// ==========================================
+
+// Thông tin bí danh của đối tượng.
+type DesignatedEntityAliasResponse struct {
+	ID                 int64  `json:"id"`
+	DesignatedEntityID int64  `json:"designated_entity_id"`
+	Alias              string `json:"alias"`
+}
+
+// Dữ liệu Backend trả về React.
+type DesignatedEntityResponse struct {
+	ID                 int64      `json:"id"`
+	EntityType         string     `json:"entity_type"`
+	ActivityType       string     `json:"activity_type"`
+	Name               string     `json:"name"`
+	CountryID          *int64     `json:"country_id"`
+	CountryName        *string    `json:"country_name"`
+	LegalDocumentID    *int64     `json:"legal_document_id"`
+	LegalDocumentTitle *string    `json:"legal_document_title"`
+	DateOfBirth        *time.Time `json:"date_of_birth"`
+	PlaceOfBirth       *string    `json:"place_of_birth"`
+	IdentificationNo   *string    `json:"identification_no"`
+	Address            *string    `json:"address"`
+	Reason             *string    `json:"reason"`
+	DesignatedDate     *time.Time `json:"designated_date"`
+	DelistedDate       *time.Time `json:"delisted_date"`
+	Status             string     `json:"status"`
+	Aliases            []string   `json:"aliases"`
+	CreatedAt          time.Time  `json:"created_at"`
+	UpdatedAt          time.Time  `json:"updated_at"`
+}
