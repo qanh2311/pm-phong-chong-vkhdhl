@@ -249,7 +249,9 @@ function validateEntityForm(
   }
 
   const name = normalizeWhitespace(form.name);
-  if (runeLength(name) < 2 || runeLength(name) > 255
+  if (runeLength(name) > 255) {
+    errors.name = "Tên không được vượt quá 255 ký tự";
+  } else if (runeLength(name) < 2
     || !/\p{L}/u.test(name)
     || !/^[\p{L}\p{N}\s.,\-&'()]+$/u.test(name)) {
     errors.name = "Tên phải từ 2–255 ký tự và chứa chữ cái.";
@@ -278,7 +280,9 @@ function validateEntityForm(
     errors.designated_date = "Ngày chỉ định không hợp lệ.";
   }
   if (form.status === "delisted") {
-    if (!form.delisted_date || !isValidDate(form.delisted_date)
+    if (!form.delisted_date) {
+      errors.delisted_date = "Vui lòng nhập ngày gỡ";
+    } else if (!isValidDate(form.delisted_date)
       || form.delisted_date < form.designated_date) {
       errors.delisted_date = "Ngày gỡ phải sau ngày chỉ định.";
     }
@@ -300,7 +304,7 @@ function validateEntityForm(
     }
     const placeOfBirth = normalizeWhitespace(form.place_of_birth);
     if (runeLength(placeOfBirth) < 2 || runeLength(placeOfBirth) > 255) {
-      errors.place_of_birth = "Nơi sinh phải từ 2–255 ký tự.";
+      errors.place_of_birth = "Nơi sinh phải từ 2–255 ký tự";
     }
   }
 
@@ -319,11 +323,11 @@ function validateEntityForm(
     errors.identification_no = "Số giấy tờ không đúng định dạng.";
   }
 
-  if (runeLength(normalizeWhitespace(form.address)) > 500) {
-    errors.address = "Địa chỉ tối đa 500 ký tự.";
+  if (runeLength(form.address.trim()) > 500) {
+    errors.address = "Địa chỉ không được vượt quá 500 ký tự";
   }
-  if (runeLength(normalizeWhitespace(form.reason)) > 1000) {
-    errors.reason = "Lý do tối đa 1000 ký tự.";
+  if (runeLength(form.reason.trim()) > 1000) {
+    errors.reason = "Lý do chỉ định không được vượt quá 1000 ký tự";
   }
 
   const aliases = normalizeAliases(form.aliases);
@@ -555,8 +559,10 @@ export default function DesignatedEntitiesPage() {
         name: routeItem.name,
         country_id: routeItem.country_id ? String(routeItem.country_id) : "",
         legal_document_id: routeItem.legal_document_id ? String(routeItem.legal_document_id) : "",
-        date_of_birth: routeItem.date_of_birth ? routeItem.date_of_birth.slice(0, 10) : "",
-        place_of_birth: routeItem.place_of_birth ?? "",
+        date_of_birth: routeItem.entity_type === "individual" && routeItem.date_of_birth
+          ? routeItem.date_of_birth.slice(0, 10)
+          : "",
+        place_of_birth: routeItem.entity_type === "individual" ? routeItem.place_of_birth ?? "" : "",
         identification_type: identificationTypeOptions[routeItem.entity_type]
           .some((option) => option.value === routeItem.identification_type)
           ? routeItem.identification_type ?? ""
@@ -605,16 +611,13 @@ export default function DesignatedEntitiesPage() {
   }
 
   function changeEntityType(entityType: EntityType) {
-    const identificationType = identificationTypeOptions[entityType]
-      .some((option) => option.value === form.identification_type)
-      ? form.identification_type
-      : "";
     setForm({
       ...form,
       entity_type: entityType,
       date_of_birth: "",
       place_of_birth: "",
-      identification_type: identificationType,
+      identification_type: "",
+      identification_no: "",
     });
     setFieldErrors((current) => ({
       ...current,
@@ -747,7 +750,7 @@ export default function DesignatedEntitiesPage() {
       if (/địa chỉ/i.test(message)) serverErrors.address = message;
       if (/lý do/i.test(message)) serverErrors.reason = message;
       if (/ngày chỉ định/i.test(message)) serverErrors.designated_date = message;
-      if (/ngày gỡ chỉ định/i.test(message)) serverErrors.delisted_date = message;
+      if (/ngày gỡ/i.test(message)) serverErrors.delisted_date = message;
       if (/bí danh/i.test(message)) serverErrors.aliases = message;
       setFieldErrors((current) => ({ ...current, ...serverErrors }));
       if (Object.keys(serverErrors).length > 0) {
@@ -1139,7 +1142,7 @@ export default function DesignatedEntitiesPage() {
               </label>
               <label className="entity-grid-wide">
                 Tên đối tượng *
-                <input value={form.name} maxLength={255} disabled={saving}
+                <input value={form.name} disabled={saving}
                   className={fieldErrors.name ? "field-invalid" : undefined}
                   aria-invalid={Boolean(fieldErrors.name)}
                   aria-required="true"
@@ -1205,7 +1208,7 @@ export default function DesignatedEntitiesPage() {
                     <FieldError message={fieldErrors.date_of_birth} />
                   </label>
                   <label>Nơi sinh *
-                    <input value={form.place_of_birth} maxLength={255} disabled={saving}
+                    <input value={form.place_of_birth} disabled={saving}
                       className={fieldErrors.place_of_birth ? "field-invalid" : undefined}
                       aria-invalid={Boolean(fieldErrors.place_of_birth)}
                       aria-required="true"
@@ -1295,7 +1298,7 @@ export default function DesignatedEntitiesPage() {
               )}
               <label className="entity-grid-wide">
                 Địa chỉ
-                <textarea rows={3} value={form.address} maxLength={500} disabled={saving}
+                <textarea rows={3} value={form.address} disabled={saving}
                   className={fieldErrors.address ? "field-invalid" : undefined}
                   aria-invalid={Boolean(fieldErrors.address)}
                   onBlur={() => validateField("address")}
@@ -1304,7 +1307,7 @@ export default function DesignatedEntitiesPage() {
               </label>
               <label className="entity-grid-wide">
                 Lý do chỉ định
-                <textarea rows={3} value={form.reason} maxLength={1000} disabled={saving}
+                <textarea rows={3} value={form.reason} disabled={saving}
                   className={fieldErrors.reason ? "field-invalid" : undefined}
                   aria-invalid={Boolean(fieldErrors.reason)}
                   onBlur={() => validateField("reason")}
@@ -1326,7 +1329,11 @@ export default function DesignatedEntitiesPage() {
             {formError && <p className="error-message" role="alert">{formError}</p>}
             {softDuplicates.length > 0 && (
               <div className="form-warning" role="status">
-                <p>Có đối tượng trùng tên và thông tin nhận dạng cơ bản. Vui lòng kiểm tra trước khi tiếp tục:</p>
+                <p>
+                  {form.entity_type === "individual"
+                    ? "Đã có cá nhân khác cùng tên và ngày sinh. Vui lòng kiểm tra trước khi tiếp tục:"
+                    : "Có tổ chức khác cùng tên và quốc gia. Vui lòng kiểm tra trước khi tiếp tục:"}
+                </p>
                 <ul>
                   {softDuplicates.map((duplicate) => (
                     <li key={duplicate.id}>{duplicate.name} (#{duplicate.id})</li>

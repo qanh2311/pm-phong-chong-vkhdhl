@@ -447,11 +447,6 @@ func normalizeDesignatedEntityInput(
 	*address = normalizedNullableText(*address)
 	*reason = normalizedNullableText(*reason)
 
-	if *entityType == models.DesignatedEntityTypeOrganization {
-		*dateOfBirth = nil
-		*placeOfBirth = nil
-	}
-
 	normalizedAliases := make([]string, 0, len(*aliases))
 	seenAliases := make(map[string]struct{}, len(*aliases))
 
@@ -525,6 +520,15 @@ func validateDesignatedEntityInput(
 		return fmt.Errorf("Ngày chỉ định không hợp lệ")
 	}
 
+	if entityType == models.DesignatedEntityTypeOrganization {
+		if dateOfBirth != nil {
+			return fmt.Errorf("Ngày sinh chỉ áp dụng cho cá nhân")
+		}
+		if placeOfBirth != nil {
+			return fmt.Errorf("Nơi sinh chỉ áp dụng cho cá nhân")
+		}
+	}
+
 	if entityType == models.DesignatedEntityTypeIndividual {
 		if dateOfBirth == nil {
 			return fmt.Errorf("Vui lòng nhập ngày sinh")
@@ -561,7 +565,7 @@ func validateDesignatedEntityInput(
 
 	if status == models.DesignatedEntityStatusDelisted {
 		if delistedDate == nil {
-			return fmt.Errorf("Ngày gỡ phải sau ngày chỉ định")
+			return fmt.Errorf("Vui lòng nhập ngày gỡ")
 		}
 		if _, err := time.Parse("2006-01-02", *delistedDate); err != nil ||
 			*delistedDate < *designatedDate {
@@ -572,10 +576,10 @@ func validateDesignatedEntityInput(
 	}
 
 	if address != nil && utf8.RuneCountInString(*address) > 500 {
-		return fmt.Errorf("Địa chỉ tối đa 500 ký tự")
+		return fmt.Errorf("Địa chỉ không được vượt quá 500 ký tự")
 	}
 	if reason != nil && utf8.RuneCountInString(*reason) > 1000 {
-		return fmt.Errorf("Lý do tối đa 1000 ký tự")
+		return fmt.Errorf("Lý do chỉ định không được vượt quá 1000 ký tự")
 	}
 	if len(aliases) > 20 {
 		return fmt.Errorf("Tối đa 20 bí danh")
@@ -600,7 +604,10 @@ func validateDesignatedEntityInput(
 
 func validateDesignatedEntityName(name string) error {
 	nameLength := utf8.RuneCountInString(name)
-	if nameLength < 2 || nameLength > 255 || !hasUnicodeLetter(name) {
+	if nameLength > 255 {
+		return fmt.Errorf("Tên không được vượt quá 255 ký tự")
+	}
+	if nameLength < 2 || !hasUnicodeLetter(name) {
 		return fmt.Errorf("Tên phải từ 2–255 ký tự và chứa chữ cái")
 	}
 	for _, character := range name {

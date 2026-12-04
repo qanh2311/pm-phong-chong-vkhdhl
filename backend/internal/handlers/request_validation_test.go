@@ -451,6 +451,13 @@ func TestDesignatedEntityFieldValidation(t *testing.T) {
 			wantError: "Tên phải từ 2–255 ký tự và chứa chữ cái",
 		},
 		{
+			name: "name exceeds maximum length",
+			change: func(input *models.CreateDesignatedEntityRequest) {
+				input.Name = strings.Repeat("a", 256)
+			},
+			wantError: "Tên không được vượt quá 255 ký tự",
+		},
+		{
 			name: "missing country",
 			change: func(input *models.CreateDesignatedEntityRequest) {
 				input.CountryID = nil
@@ -513,14 +520,14 @@ func TestDesignatedEntityFieldValidation(t *testing.T) {
 			change: func(input *models.CreateDesignatedEntityRequest) {
 				input.Address = stringPointer(strings.Repeat("x", 501))
 			},
-			wantError: "Địa chỉ tối đa 500 ký tự",
+			wantError: "Địa chỉ không được vượt quá 500 ký tự",
 		},
 		{
 			name: "reason maximum",
 			change: func(input *models.CreateDesignatedEntityRequest) {
 				input.Reason = stringPointer(strings.Repeat("x", 1001))
 			},
-			wantError: "Lý do tối đa 1000 ký tự",
+			wantError: "Lý do chỉ định không được vượt quá 1000 ký tự",
 		},
 		{
 			name: "more than 20 aliases",
@@ -552,7 +559,26 @@ func TestDesignatedEntityFieldValidation(t *testing.T) {
 				input.Status = models.DesignatedEntityStatusDelisted
 				input.DesignatedDate = stringPointer("2024-01-01")
 			},
-			wantError: "Ngày gỡ phải sau ngày chỉ định",
+			wantError: "Vui lòng nhập ngày gỡ",
+		},
+		{
+			name: "organization rejects date of birth",
+			change: func(input *models.CreateDesignatedEntityRequest) {
+				input.EntityType = models.DesignatedEntityTypeOrganization
+				input.IdentificationType = stringPointer(models.DesignatedEntityIdentificationTypeBusinessRegistration)
+				input.IdentificationNo = stringPointer("ABCD-1234")
+			},
+			wantError: "Ngày sinh chỉ áp dụng cho cá nhân",
+		},
+		{
+			name: "organization rejects place of birth",
+			change: func(input *models.CreateDesignatedEntityRequest) {
+				input.EntityType = models.DesignatedEntityTypeOrganization
+				input.IdentificationType = stringPointer(models.DesignatedEntityIdentificationTypeBusinessRegistration)
+				input.IdentificationNo = stringPointer("ABCD-1234")
+				input.DateOfBirth = nil
+			},
+			wantError: "Nơi sinh chỉ áp dụng cho cá nhân",
 		},
 		{
 			name: "impossible date of birth",
@@ -579,6 +605,13 @@ func TestDesignatedEntityFieldValidation(t *testing.T) {
 			name: "missing place of birth",
 			change: func(input *models.CreateDesignatedEntityRequest) {
 				input.PlaceOfBirth = nil
+			},
+			wantError: "Nơi sinh phải từ 2–255 ký tự",
+		},
+		{
+			name: "place of birth exceeds maximum length",
+			change: func(input *models.CreateDesignatedEntityRequest) {
+				input.PlaceOfBirth = stringPointer(strings.Repeat("x", 256))
 			},
 			wantError: "Nơi sinh phải từ 2–255 ký tự",
 		},
@@ -716,11 +749,13 @@ func TestDesignatedEntityNormalization(t *testing.T) {
 	organization := organizationEntityInput()
 	organization.DateOfBirth = stringPointer("2000-01-01")
 	organization.PlaceOfBirth = stringPointer("Hanoi")
-	if err := validateDesignatedEntityRequest(organization); err != nil {
-		t.Fatalf("organization with irrelevant personal fields was not normalized: %v", err)
+	if err := validateDesignatedEntityRequest(organization); err == nil ||
+		err.Error() != "Ngày sinh chỉ áp dụng cho cá nhân" {
+		t.Fatalf("organization with individual-only fields error = %v, want date-of-birth field error", err)
 	}
-	if organization.DateOfBirth != nil || organization.PlaceOfBirth != nil {
-		t.Fatalf("organization retained individual-only fields: %#v", organization)
+	if organization.DateOfBirth == nil || *organization.DateOfBirth != "2000-01-01" ||
+		organization.PlaceOfBirth == nil || *organization.PlaceOfBirth != "Hanoi" {
+		t.Fatalf("organization request fields were silently removed: %#v", organization)
 	}
 }
 
