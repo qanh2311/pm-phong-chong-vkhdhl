@@ -4,8 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"example.com/pm-phong-chong-vkhdhl/backend/internal/models"
-	"github.com/jackc/pgx/v5/pgxpool"
+		"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // RequirePermission checks the authenticated user's effective RBAC permissions.
@@ -60,5 +59,5 @@ func (h *AuthHandler) RequirePermission(
 func writePermissionError(w http.ResponseWriter, status int, message string) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(models.APIError{Error: message})
+	_ = json.NewEncoder(w).Encode(map[string]string{"error": message})
 }
