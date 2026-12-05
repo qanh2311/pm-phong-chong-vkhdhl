@@ -168,13 +168,26 @@ designatedEntityHandler := handlers.NewDesignatedEntityHandler(
 	// API đăng xuất
 	mux.HandleFunc("POST /api/logout", authHandler.Logout)
 
-	// UC20 - Quản lý vai trò
-	mux.Handle("GET /api/roles", authHandler.RequireAuth(http.HandlerFunc(roleHandler.List)))
-	mux.Handle("GET /api/roles/{id}", authHandler.RequireAuth(http.HandlerFunc(roleHandler.Get)))
-	mux.Handle("POST /api/roles", authHandler.RequireAuth(http.HandlerFunc(roleHandler.Create)))
-	mux.Handle("PUT /api/roles/{id}", authHandler.RequireAuth(http.HandlerFunc(roleHandler.Update)))
-	mux.Handle("DELETE /api/roles/{id}", authHandler.RequireAuth(http.HandlerFunc(roleHandler.Delete)))
-	mux.Handle("GET /api/permissions", authHandler.RequireAuth(http.HandlerFunc(roleHandler.Permissions)))
+	// UC20 - Quản lý vai trò và phân quyền.
+	// RequirePermission được đặt bên trong RequireAuth để sử dụng session đã xác thực.
+	mux.Handle("GET /api/roles", authHandler.RequireAuth(
+		authHandler.RequirePermission(pool, "system_role:read", http.HandlerFunc(roleHandler.List)),
+	))
+	mux.Handle("GET /api/roles/{id}", authHandler.RequireAuth(
+		authHandler.RequirePermission(pool, "system_role:read", http.HandlerFunc(roleHandler.Get)),
+	))
+	mux.Handle("POST /api/roles", authHandler.RequireAuth(
+		authHandler.RequirePermission(pool, "system_role:create", http.HandlerFunc(roleHandler.Create)),
+	))
+	mux.Handle("PUT /api/roles/{id}", authHandler.RequireAuth(
+		authHandler.RequirePermission(pool, "system_role:update", http.HandlerFunc(roleHandler.Update)),
+	))
+	mux.Handle("DELETE /api/roles/{id}", authHandler.RequireAuth(
+		authHandler.RequirePermission(pool, "system_role:delete", http.HandlerFunc(roleHandler.Delete)),
+	))
+	mux.Handle("GET /api/permissions", authHandler.RequireAuth(
+		authHandler.RequirePermission(pool, "system_role:read", http.HandlerFunc(roleHandler.Permissions)),
+	))
 
 	// =====================================
 	// 7. API QUẢN LÝ LOẠI TÀI LIỆU
