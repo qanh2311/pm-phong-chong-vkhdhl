@@ -34,15 +34,16 @@ func (h *RoleHandler) Permissions(w http.ResponseWriter,r *http.Request) {
 func (h *RoleHandler) Create(w http.ResponseWriter,r *http.Request) {
 	var input models.RoleRequest;if !decodeJSONBody(w,r,&input,1<<20){return}
 	if err:=validateRole(&input,true);err!=nil{http.Error(w,err.Error(),http.StatusBadRequest);return}
-	item,err:=h.repo.Create(r.Context(),input);if err!=nil{var pgErr *pgconn.PgError;if errors.As(err,&pgErr)&&pgErr.Code=="23505"{http.Error(w,"Mã vai trò đã tồn tại",http.StatusConflict);return};http.Error(w,"Không thể tạo vai trò",http.StatusInternalServerError);return}
+	item,err:=h.repo.Create(r.Context(),input);if errors.Is(err,repositories.ErrInvalidPermissions){http.Error(w,"Danh sách quyền không hợp lệ hoặc chứa quyền không tồn tại",http.StatusBadRequest);return};if err!=nil{var pgErr *pgconn.PgError;if errors.As(err,&pgErr)&&pgErr.Code=="23505"{http.Error(w,"Mã vai trò đã tồn tại",http.StatusConflict);return};http.Error(w,"Không thể tạo vai trò",http.StatusInternalServerError);return}
 	writeJSON(w,http.StatusCreated,item)
 }
 func (h *RoleHandler) Update(w http.ResponseWriter,r *http.Request) {
 	id,ok:=roleID(w,r);if !ok{return};var input models.RoleRequest;if !decodeJSONBody(w,r,&input,1<<20){return}
 	if err:=validateRole(&input,false);err!=nil{http.Error(w,err.Error(),http.StatusBadRequest);return}
 	item,err:=h.repo.Update(r.Context(),id,input)
+	if errors.Is(err,repositories.ErrInvalidPermissions){http.Error(w,"Danh sách quyền không hợp lệ hoặc chứa quyền không tồn tại",http.StatusBadRequest);return}
 	if errors.Is(err,repositories.ErrRoleNotFound){http.Error(w,"Không tìm thấy vai trò",http.StatusNotFound);return}
-	if errors.Is(err,repositories.ErrSystemRole){http.Error(w,"Không được thay đổi mã hoặc tên vai trò hệ thống",http.StatusConflict);return}
+	if errors.Is(err,repositories.ErrSystemRole){http.Error(w,"Không được thay đổi mã, tên, trạng thái hoặc quyền của vai trò hệ thống",http.StatusConflict);return}
 	if err!=nil{var pgErr *pgconn.PgError;if errors.As(err,&pgErr)&&pgErr.Code=="23505"{http.Error(w,"Mã vai trò đã tồn tại",http.StatusConflict);return};http.Error(w,"Không thể cập nhật vai trò",http.StatusInternalServerError);return}
 	writeJSON(w,http.StatusOK,item)
 }
