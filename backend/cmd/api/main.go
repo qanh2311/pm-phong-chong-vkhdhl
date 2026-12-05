@@ -102,6 +102,10 @@ func main() {
 	sessionRepo := repositories.NewUserSessionRepository(queries)
 	authHandler := handlers.NewAuthHandler(userRepo, sessionRepo, jwtKey)
 
+	// UC20 - Quản lý vai trò và phân quyền
+	roleRepo := repositories.NewRoleRepository(pool)
+	roleHandler := handlers.NewRoleHandler(roleRepo)
+
 	// 4.8. UC13 - Quản lý danh mục quốc gia
 	countryRepo := repositories.NewCountryRepository(queries, pool)
 	countryHandler := handlers.NewCountryHandler(countryRepo)
@@ -163,6 +167,14 @@ designatedEntityHandler := handlers.NewDesignatedEntityHandler(
 
 	// API đăng xuất
 	mux.HandleFunc("POST /api/logout", authHandler.Logout)
+
+	// UC20 - Quản lý vai trò
+	mux.Handle("GET /api/roles", authHandler.RequireAuth(http.HandlerFunc(roleHandler.List)))
+	mux.Handle("GET /api/roles/{id}", authHandler.RequireAuth(http.HandlerFunc(roleHandler.Get)))
+	mux.Handle("POST /api/roles", authHandler.RequireAuth(http.HandlerFunc(roleHandler.Create)))
+	mux.Handle("PUT /api/roles/{id}", authHandler.RequireAuth(http.HandlerFunc(roleHandler.Update)))
+	mux.Handle("DELETE /api/roles/{id}", authHandler.RequireAuth(http.HandlerFunc(roleHandler.Delete)))
+	mux.Handle("GET /api/permissions", authHandler.RequireAuth(http.HandlerFunc(roleHandler.Permissions)))
 
 	// =====================================
 	// 7. API QUẢN LÝ LOẠI TÀI LIỆU
