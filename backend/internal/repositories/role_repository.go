@@ -15,6 +15,7 @@ var (
 	ErrSystemRole   = errors.New("system role cannot be modified or deleted")
 	ErrRoleInUse    = errors.New("role is assigned to users")
 	ErrDuplicateRoleCode = errors.New("role code already exists")
+	ErrInvalidPermissions = errors.New("one or more permissions are invalid")
 )
 
 type RoleRepository struct { pool *pgxpool.Pool }
@@ -83,11 +84,34 @@ func (repo *RoleRepository) Create(ctx context.Context, input models.RoleRequest
 
 func (repo *RoleRepository) Update(ctx context.Context,id int64,input models.RoleRequest) (models.Role,error) {
 	tx,err:=repo.pool.Begin(ctx); if err!=nil{return models.Role{},err}; defer tx.Rollback(ctx)
-	var system bool
-	err=tx.QueryRow(ctx,`SELECT is_system FROM roles WHERE id=$1 AND deleted_at IS NULL FOR UPDATE`,id).Scan(&system)
+	var system, currentActive bool
+	err=tx.QueryRow(ctx,`SELECT is_system, is_active FROM roles WHERE id=$1 AND deleted_at IS NULL FOR UPDATE`,id).Scan(&system, &currentActive)
 	if errors.Is(err,pgx.ErrNoRows){return models.Role{},ErrRoleNotFound}; if err!=nil{return models.Role{},err}
-	if system && input.Code!="" { var current string; if err=tx.QueryRow(ctx,`SELECT code FROM roles WHERE id=$1`,id).Scan(&current);err!=nil{return models.Role{},err}; if input.Code!=current{return models.Role{},ErrSystemRole} }
-	if system { var currentName string; if err=tx.QueryRow(ctx,`SELECT name FROM roles WHERE id=$1`,id).Scan(&currentName);err!=nil{return models.Role{},err}; if input.Name!="" && input.Name!=currentName{return models.Role{},ErrSystemRole} }
+	if system {
+		var currentCode, currentName string
+		if err=tx.QueryRow(ctx,`SELECT code, name FROM roles WHERE id=$1`,id).Scan(&currentCode,&currentName);err!=nil{return models.Role{},err}
+		if (input.Code!="" && input.Code!=currentCode) || (input.Name!="" && input.Name!=currentName) ||
+			(input.IsActive!=nil && *input.IsActive!=currentActive) {
+			return models.Role{},ErrSystemRole
+		}
+		if input.PermissionIDs!=nil {
+			var same bool
+			err=tx.QueryRow(ctx,`
+				SELECT
+					(SELECT COUNT(*) FROM role_permissions WHERE role_id=$1) =
+					 cardinality($2::bigint[])
+					AND NOT EXISTS (
+						(SELECT permission_id FROM role_permissions WHERE role_id=$1
+						 EXCEPT SELECT unnest($2::bigint[]))
+						UNION ALL
+						(SELECT unnest($2::bigint[])
+						 EXCEPT SELECT permission_id FROM role_permissions WHERE role_id=$1)
+					)
+			`,id,input.PermissionIDs).Scan(&same)
+			if err!=nil{return models.Role{},err}
+			if !same{return models.Role{},ErrSystemRole}
+		}
+	}
 	_,err=tx.Exec(ctx,`UPDATE roles SET code=CASE WHEN $2='' THEN code ELSE $2 END, name=CASE WHEN $3='' THEN name ELSE $3 END, description=$4, is_active=COALESCE($5,is_active), updated_at=NOW() WHERE id=$1`,id,input.Code,input.Name,input.Description,input.IsActive)
 	if err!=nil{return models.Role{},err}
 	if input.PermissionIDs!=nil { if err=replaceRolePermissions(ctx,tx,id,input.PermissionIDs);err!=nil{return models.Role{},err} }
@@ -96,8 +120,34 @@ func (repo *RoleRepository) Update(ctx context.Context,id int64,input models.Rol
 }
 
 func replaceRolePermissions(ctx context.Context, tx pgx.Tx, roleID int64, ids []int64) error {
-	_,err:=tx.Exec(ctx,`DELETE FROM role_permissions WHERE role_id=$1`,roleID); if err!=nil{return err}
-	for _,permissionID:=range ids { if permissionID<=0{return errors.New("invalid permission id")}; _,err=tx.Exec(ctx,`INSERT INTO role_permissions(role_id,permission_id) VALUES($1,$2)`,roleID,permissionID); if err!=nil{return err} }
+	seen := make(map[int64]struct{}, len(ids))
+	for _, permissionID := range ids {
+		if permissionID <= 0 {
+			return ErrInvalidPermissions
+		}
+		if _, exists := seen[permissionID]; exists {
+			return ErrInvalidPermissions
+		}
+		seen[permissionID] = struct{}{}
+	}
+	if len(ids) > 0 {
+		var existing int
+		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM permissions WHERE id = ANY($1::bigint[])`, ids).Scan(&existing); err != nil {
+			return err
+		}
+		if existing != len(ids) {
+			return ErrInvalidPermissions
+		}
+	}
+	_, err := tx.Exec(ctx, `DELETE FROM role_permissions WHERE role_id=$1`, roleID)
+	if err != nil {
+		return err
+	}
+	for _, permissionID := range ids {
+		if _, err = tx.Exec(ctx, `INSERT INTO role_permissions(role_id,permission_id) VALUES($1,$2)`, roleID, permissionID); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
